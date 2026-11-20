@@ -4,3 +4,6 @@
 work/
 work_gui/
 transcript
+# image simulation outputs
+tb/pic/out/
+scripts/logs/img_*.log
