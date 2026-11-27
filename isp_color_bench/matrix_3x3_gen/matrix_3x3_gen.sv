@@ -3,7 +3,12 @@
 // Company               :       
 // Engineer              :     
 // Function              :       two line FIFOs build the 3x3 window of every pixel, tvalid / tuser belong to the window center [4].
-//                               A beat moves only on a handshake, so tvalid may be discontinuous. The last line is flushed after EOF.
+//                               A beat moves only on a handshake, so tvalid may be discontinuous.
+//                               o_s_axis_tready = i_m_axis_tready: the last line of a frame is flushed in the frame gap,
+//                               and if the next frame arrives first, its first line enters while the last line is read out
+//                               (one beat in, one beat out), so the input never waits.
+//                               Requirements: the line width does not shrink between frames that touch each other,
+//                               and line beats + line gap > write-to-read latency of isp_dc_fifo.
 // Creat Date            :       2024/5/17 
 // Module Name           :       matrix_3x3_gen
 // Tool Versions         :       modelsim 10.4d
@@ -13,6 +18,7 @@
 //-------------------- Modification History -----------------------------------
 //2024/5/17            v1.0     :     File Created
 //2026/7/06            v2.0     :     fix bug
+//2026/11/13           v3.0     :     o_s_axis_tready = i_m_axis_tready, the next frame overlaps the flush of the last line
 
 module matrix_3x3_gen #(
     parameter PIXEL_WIDTH           = 10  ,//bits per pixel
@@ -44,15 +50,18 @@ module matrix_3x3_gen #(
 
     // step: one beat enters the window, from the input or from the flush of the last line
     logic                                            s_axis_hs            ;
-    logic                                            fifo_ready           ;
+    logic                                            flush_ready          ;
     logic                                            flush_step           ;
     logic                                            step                 ;
 
     // line count and flush of the last line
-    logic [1:0]                                      line_cnt        = 0  ;//lines received in this frame, saturates at 2
-    logic                                            line1_en             ;//center line is in FIFO 1
-    logic                                            line2_en             ;//line above the center is in FIFO 2
+    logic [1:0]                                      line_cnt        = 0  ;//lines received in the input frame, saturates at 2
+    logic                                            line1_en             ;//input frame: center line is in FIFO 1
+    logic                                            line2_en             ;//input frame: line above the center is in FIFO 2
     logic                                            end_stream_flag = 0  ;//EOF received, last line is being flushed
+    logic                                            flush_line2_en  = 0  ;//line above the flushed line is in FIFO 2
+    logic                                            line1_rd             ;//a step reads FIFO 1
+    logic                                            line2_rd             ;//a step reads FIFO 2
     logic [15:0]                                     line_gap_cnt    = 0  ;//unit: enabled clocks since the last EOL
     logic [15:0]                                     line_gap        = 0  ;//line gap of the input
     logic                                            flush_gap_done       ;
@@ -89,17 +98,25 @@ module matrix_3x3_gen #(
     logic [PIXEL_TAP_NUM+1:0][PIXEL_WIDTH-1:0]       matrix_line1_tdata   ;
     logic [PIXEL_TAP_NUM+1:0][PIXEL_WIDTH-1:0]       matrix_line2_tdata   ;
 
+    // debug
+    logic                                            dbg_fifo_err    = 0  ;//sticky: an input requirement was broken
+
     //--------------------------------------------------------------------------
     // step
     //--------------------------------------------------------------------------
     assign line1_en        = line_cnt != 0;
     assign line2_en        = line_cnt[1];
-    assign fifo_ready      = (~line1_en | ~line1_fifo_rd_empty) & (~line2_en | ~line2_fifo_rd_empty)
-                           & ~line1_fifo_wr_full & ~line2_fifo_wr_full;
-    //no input while the last line is flushed; in reset the input is taken and dropped
-    assign o_s_axis_tready = ~i_pixel_rst_n ? 1'b1 : i_m_axis_tready & fifo_ready & ~end_stream_flag;
+    //while the last line is flushed, FIFO 1 is read even if the next frame's first line enters
+    assign line1_rd        = line1_en | end_stream_flag;
+    assign line2_rd        = end_stream_flag ? flush_line2_en : line2_en;
+
+    //every input beat reads one beat out, the input never waits; in reset the input is dropped
+    assign o_s_axis_tready = i_m_axis_tready;
     assign s_axis_hs       = i_s_axis_tvalid & o_s_axis_tready & i_pixel_rst_n;
-    assign flush_step      = i_m_axis_tready & fifo_ready & end_stream_flag & flush_gap_done;
+
+    //flush without input, in the frame gap, after the same line gap as the input lines
+    assign flush_ready     = ~line1_fifo_rd_empty & (~line2_rd | ~line2_fifo_rd_empty);
+    assign flush_step      = i_m_axis_tready & end_stream_flag & flush_gap_done & flush_ready;
     assign step            = s_axis_hs | flush_step;
 
     //--------------------------------------------------------------------------
@@ -109,18 +126,22 @@ module matrix_3x3_gen #(
         if(~i_pixel_rst_n) begin
             line_cnt        <= '0;
             end_stream_flag <= 1'b0;
+            flush_line2_en  <= 1'b0;
         end
-        else if(flush_step) begin
-            if(line1_tuser[`EOL]) begin
-                line_cnt        <= '0;
+        else begin
+            //the flushed line ends
+            if(step & end_stream_flag & line1_tuser[`EOL])
                 end_stream_flag <= 1'b0;
+            //input side: lines of the frame being received, the set is after the clear
+            if(s_axis_hs & `i_eol) begin
+                if(`i_eof) begin
+                    line_cnt        <= '0;
+                    end_stream_flag <= 1'b1;
+                    flush_line2_en  <= line1_en;
+                end
+                else if(~line_cnt[1])
+                    line_cnt <= line_cnt + 1'b1;
             end
-        end
-        else if(s_axis_hs & `i_eol) begin
-            if(~line_cnt[1])
-                line_cnt <= line_cnt + 1'b1;
-            if(`i_eof)
-                end_stream_flag <= 1'b1;
         end
     end
 
@@ -146,9 +167,9 @@ module matrix_3x3_gen #(
     // line FIFOs, read and written only on a step
     //--------------------------------------------------------------------------
     assign line1_fifo_wr_en = s_axis_hs;
-    assign line1_fifo_rd_en = step & line1_en;
-    assign line2_fifo_wr_en = s_axis_hs & line1_en;
-    assign line2_fifo_rd_en = step & line2_en;
+    assign line1_fifo_rd_en = step & line1_rd;
+    assign line2_fifo_wr_en = s_axis_hs & line1_en;//0 while the next frame's first line enters
+    assign line2_fifo_rd_en = step & line2_rd;
 
     assign {line1_tuser, line1_tdata} = line1_fifo_rd_data;
 
@@ -197,7 +218,7 @@ module matrix_3x3_gen #(
         if(~i_pixel_rst_n)
             cur_tvalid <= 1'b0;
         else if(step)
-            cur_tvalid <= line1_en;
+            cur_tvalid <= line1_rd;
         else if(i_m_axis_tready & cur_tuser[`EOL])
             cur_tvalid <= 1'b0;
     end
@@ -254,5 +275,14 @@ module matrix_3x3_gen #(
     end
 
     //////////////debug///////////////////
+    //line too long, line too short with no gap, or width shrank between frames that touch each other
+    always @ (posedge i_pixel_clk) begin
+        if(~i_pixel_rst_n)
+            dbg_fifo_err <= 1'b0;
+        else if((line1_fifo_rd_en & line1_fifo_rd_empty) | (line2_fifo_rd_en & line2_fifo_rd_empty)
+              | (line1_fifo_wr_en & line1_fifo_wr_full)  | (line2_fifo_wr_en & line2_fifo_wr_full)
+              | (s_axis_hs & `i_eol & end_stream_flag & ~line1_tuser[`EOL]))
+            dbg_fifo_err <= 1'b1;
+    end
 
 endmodule

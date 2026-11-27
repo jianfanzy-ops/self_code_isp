@@ -1,9 +1,11 @@
 # simulation by-products
-*.wlf
-*.console
-work/
-work_gui/
-transcript
-# image simulation outputs
-tb/pic/out/
-scripts/logs/img_*.log
+scripts/work/
+scripts/transcript
+scripts/*.wlf
+scripts/modelsim.ini
+scripts/compile_auto.f
+# local settings (copies of the *_example.do files)
+scripts/local_paths.do
+scripts/sim_libs.do
+# simulation output
+pic/out/
