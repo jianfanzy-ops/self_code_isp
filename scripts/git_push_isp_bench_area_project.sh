@@ -2,13 +2,15 @@
 set -euo pipefail
 export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
+# print long git output (the file list) at once, no pager waiting for a key
+export GIT_PAGER=cat
 
 # This script is in scripts/ of the project; the project root is the folder above it
 # (beside isp_color_bench/, tb/, pic/), wherever the script is started from.
 REMOTE_URL="${COMMON_PUSH_REMOTE_URL:-https://vision-gitlab.inovance.com/firmwaregroup/fpga_modules/isp_bench_area/isp_bench_area_project.git}"
 TARGET_BRANCH="main"
 REVIEWER_USERNAME="周扬-10036273"
-VERSION_RELATIVE_PATH="isp_color_bench/isp_config.sv"
+VERSION_RELATIVE_PATH="isp_color_bench/isp_color_register.sv"
 VERSION_PARAMETER="ISP_VERSION_NUMBER"
 # merge request by GitLab push options: 1 = yes, 0 = no, auto = yes unless the remote is GitHub
 CREATE_MR="${COMMON_PUSH_CREATE_MR:-auto}"

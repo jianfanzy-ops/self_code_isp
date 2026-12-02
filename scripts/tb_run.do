@@ -86,10 +86,10 @@ Copy local_paths_example.do to local_paths.do and set TB_TOP to one of them."
 set TB_FILES [list [file join $TB_DIR $TB_TOP.sv]]
 puts "testbench top: $TB_TOP"
 
-# every library: a folder given directly, or a name below SIM_LIB_DIR
+# every library: a path (contains /, missing ones are skipped below), or a name below SIM_LIB_DIR
 set lib_dirs {}
 foreach l $SIM_LIBS {
-    if {[file isdirectory $l]} {
+    if {[string first / $l] >= 0 || [file isdirectory $l]} {
         lappend lib_dirs $l
     } elseif {$SIM_LIB_DIR eq "" || ![file isdirectory $SIM_LIB_DIR]} {
         error "simulation library '$l' is given by name, but SIM_LIB_DIR is not set or not found: '$SIM_LIB_DIR'.\n\

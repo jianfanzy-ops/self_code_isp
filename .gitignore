@@ -7,7 +7,8 @@ scripts/compile_auto.f
 # local settings (copies of the *_example.do files)
 scripts/local_paths.do
 scripts/sim_libs.do
-# simulation output
-pic/out/
+# simulation images and data tables: not archived, kept on each computer
+pic/
+*.bmp
 # files removed by git_pull (remote no longer has them)
 backup/
