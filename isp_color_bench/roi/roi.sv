@@ -10,6 +10,8 @@
 
 //-------------------- Modification History -----------------------------------
 //2024/4/15     v1.0     :     File Created                       zhouyang
+//2026/12/10    v1.1     :     tuser high bits pass; EOL / EOF also from the input EOL / EOF when the frame is
+//                             narrower / shorter than the ROI; an ROI EOL before the input EOL waits for it
 module roi #(
      parameter    PIXEL_WIDTH            = 10          ,
      parameter    PIXEL_TAP_NUM          = 1         ,  
@@ -45,6 +47,18 @@ module roi #(
   logic                                       r_s_axis_tvalid;
   logic [PIXEL_TAP_NUM-1:0] [PIXEL_WIDTH-1:0] r_s_axis_tdata ;
   logic [PIXEL_AXIS_USER_WIDTH-1:0]           r_s_axis_tuser ;
+
+  logic                                       in_roi        ;
+  logic                                       roi_sol       ;
+  logic                                       roi_eol       ;
+  logic                                       roi_last_line ;
+  logic                                       in_eol        ;
+  logic                                       in_eof        ;
+  logic [PIXEL_AXIS_USER_WIDTH-1:0]           roi_tuser     ;
+  //ROI EOL before the input EOL: that beat waits for the input EOL, which tells if the frame ends there
+  logic                                       hold_valid = 0;
+  logic [PIXEL_TAP_NUM-1:0] [PIXEL_WIDTH-1:0] hold_tdata = 0;
+  logic [PIXEL_AXIS_USER_WIDTH-1:0]           hold_tuser = 0;
 
 
   always @ (posedge i_pixel_clk) begin 
@@ -82,27 +96,48 @@ module roi #(
 		     cnt_y <= cnt_y + 1'b1;
   end 
 
+  assign in_roi        = cnt_x >= x_star && cnt_x < x_end && cnt_y >= y_star && cnt_y < y_end;
+  assign roi_sol       = cnt_x == x_star;
+  assign roi_eol       = cnt_x == x_end - PIXEL_TAP_NUM;
+  assign roi_last_line = cnt_y == y_end - 1'b1;
+  assign in_eol        = r_s_axis_tuser[`EOL];
+  assign in_eof        = r_s_axis_tuser[`EOF];
+
+  //high bits pass, line / frame flags rebuilt: the line ends at the ROI EOL or the input EOL, whichever comes first
+  always_comb begin
+      roi_tuser       = r_s_axis_tuser;
+      roi_tuser[`SOF] = roi_sol & (cnt_y == y_star);
+      roi_tuser[`SOL] = roi_sol;
+      roi_tuser[`EOL] = roi_eol | in_eol;
+      roi_tuser[`EOF] = (roi_eol | in_eol) & (roi_last_line | in_eof);
+  end
+
   always @ (posedge i_pixel_clk) begin
-    if(i_m_axis_tready) begin 
-         if(cnt_x >= x_star && cnt_x < x_end && cnt_y >= y_star &&  cnt_y < y_end) 	
-            begin 
-			 o_m_axis_tvalid <= r_s_axis_tvalid; 
-			 o_m_axis_tdata  <= r_s_axis_tdata ;
-			end 
-    else begin 
-	         o_m_axis_tvalid <= 1'b0;
-			end 
-	end
-  end  
-  
-  always @ (posedge i_pixel_clk) begin
-         if(i_m_axis_tready)
-		   begin 
-             `o_sol <= cnt_x == x_star;
-             `o_eol <= cnt_x == x_end - PIXEL_TAP_NUM;
-             `o_sof <= cnt_x == x_star && cnt_y == y_star;
-             `o_eof <= cnt_x == x_end - PIXEL_TAP_NUM && cnt_y == y_end - 1;
-           end		   
+         if(!i_pixel_rst_n) begin
+             o_m_axis_tvalid <= 1'b0;
+             hold_valid      <= 1'b0;
+         end
+    else if(i_m_axis_tready) begin
+             //held beat leaves at the input EOL (outside the ROI), EOF if the input frame ends there
+             if(hold_valid & r_s_axis_tvalid & in_eol) begin
+                 o_m_axis_tvalid      <= 1'b1;
+                 o_m_axis_tdata       <= hold_tdata;
+                 o_m_axis_tuser       <= hold_tuser;
+                 o_m_axis_tuser[`EOF] <= in_eof;
+                 hold_valid           <= 1'b0;
+             end
+        else if(r_s_axis_tvalid & in_roi & roi_eol & ~in_eol & ~roi_last_line) begin
+                 o_m_axis_tvalid      <= 1'b0;
+                 hold_valid           <= 1'b1;
+                 hold_tdata           <= r_s_axis_tdata;
+                 hold_tuser           <= roi_tuser;
+             end
+        else begin
+                 o_m_axis_tvalid      <= r_s_axis_tvalid & in_roi;
+                 o_m_axis_tdata       <= r_s_axis_tdata;
+                 o_m_axis_tuser       <= roi_tuser;
+             end
+         end
   end
   
 endmodule 
