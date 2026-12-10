@@ -5,15 +5,15 @@ module dig_gain #(
     parameter    PIXEL_TAP_NUM          = 4,            
     parameter    PIXEL_AXIS_USER_WIDTH  = 7,            
     parameter    DECIMALS_WIDTH         = 12,
-    parameter	 SEQ_MAX_NUM			= 8  //gain groups: entries of i_dig_gain_array and i_frame_count
+    parameter	 GAIN_ARRY_NUM			= 8 
 )(
     input                                            	i_pixel_clk,
     input                                            	i_pixel_rst_n,
     input                                            	i_enable,        
-    input  [SEQ_MAX_NUM-1:0][15:0]					i_dig_gain_array, 
+    input  [GAIN_ARRY_NUM-1:0][15:0]					i_dig_gain_array, 
     input                                               i_seq_rst       ,
     input  [7:0]										i_seq_num		, 
-    input  [SEQ_MAX_NUM-1:0][15:0]                      i_frame_count   ,
+    input  [GAIN_ARRY_NUM-1:0][15:0]                    i_frame_count   ,
  
     input  logic                                     	i_s_axis_tvalid,
     output logic                                     	o_s_axis_tready,
@@ -49,10 +49,10 @@ logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0] r1_s_axis_tdata;
 logic [PIXEL_AXIS_USER_WIDTH-1:0]         r1_s_axis_tuser;
  
  
-logic [$clog2(SEQ_MAX_NUM)-1:0]         gain_index   =0;   
+logic [$clog2(GAIN_ARRY_NUM)-1:0]         gain_index   =0;   
 
 logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH+GAIN_WIDTH-1:0]         shifted_result;
-logic [SEQ_MAX_NUM-1:0][15:0]			  r_i_dig_gain_array;
+logic [GAIN_ARRY_NUM-1:0][15:0]			  r_i_dig_gain_array;
  
 logic [15:0]                              seq_frame_cnt  ;
 
