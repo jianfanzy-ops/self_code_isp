@@ -1,80 +1,101 @@
+`timescale 1ns/1ps
+////////////////////////////////////////////////////////////////////////////
+// Company               :
+// Engineer              :
+// Function              :       test pattern source: x_width x y_height frames, line / frame blank between them,
+//                               continuous or one frame per trigger. PIXEL_WIDTH = 24: Mono8 or RGB888 {R,G,B}
+//                               chosen per frame, other PIXEL_WIDTH: gray ramp. Width, height and format change
+//                               only between frames. Output registered, enabled by i_m_axis_tready.
+// Creat Date            :
+// Module Name           :       axis_test_partten
+// Tool Versions         :       modelsim 10.4
+// Description           :       axis_test_partten axi_stream interface
+// Vresion 1.0           :       File Created
+
+//-------------------- Modification History -----------------------------------
+//2026/12/10           v1.1     :     i_x_width / i_y_height 32 bits, layout tidied
+
 module axis_test_partten #(
-    parameter                                     PIXEL_WIDTH           = 24, //24 supports runtime Mono8/RGB8 selection per tap
-    parameter                                     PIXEL_TAP_NUM         = 8,
-    parameter                                     PIXEL_AXIS_USER_WIDTH = 4
-)
-(
-    input  logic                                              i_pixel_clk      ,
-    input  logic                                              i_pixel_rst_n    , //Active-low synchronous reset
-    input  logic                                              i_trigger_mode   , //1: trigger mode, 0: continuous mode
-    input  logic                                              i_trigger_pulse  , //Rising edge triggers one frame when idle
-    input  logic                                              i_pixelformat    , //0: Mono8, 1: RGB8, latched between frames
-    input  logic [31:0]                                       i_x_width        , //Pixels per line, a multiple of PIXEL_TAP_NUM
-    input  logic [31:0]                                       i_y_height       ,
-    input  logic [31:0]                                       i_line_blank     , //Line blank cycles, paused while the output beat is stalled
-    input  logic [31:0]                                       i_frame_blank    , //Frame blank cycles, paused while the output beat is stalled
-    output logic                                              o_m_axis_tvalid  ,
-    input  logic                                              i_m_axis_tready  ,
-    output logic [PIXEL_TAP_NUM-1:0] [PIXEL_WIDTH-1:0]        o_m_axis_tdata   , //RGB888 byte order: {R,G,B}
-    output logic [PIXEL_AXIS_USER_WIDTH-1:0]                  o_m_axis_tuser
+    parameter PIXEL_WIDTH           = 24 ,//bits per pixel, 24: Mono8 / RGB888 chosen per frame
+    parameter PIXEL_TAP_NUM         = 8  ,//pixels per beat
+    parameter PIXEL_AXIS_USER_WIDTH = 4   //0:SOF 1:SOL 2:EOL 3:EOF
+)(
+    input  logic                                       i_pixel_clk     ,
+    input  logic                                       i_pixel_rst_n   ,//active-low, synchronous
+    // control
+    input  logic                                       i_trigger_mode  ,//1: trigger mode 0: continuous mode
+    input  logic                                       i_trigger_pulse ,//rising edge: one frame, when idle
+    input  logic                                       i_pixelformat   ,//0: Mono8 1: RGB8, taken between frames
+    // size and blank
+    input  logic [31:0]                                i_x_width       ,//unit: pixels, a multiple of PIXEL_TAP_NUM
+    input  logic [31:0]                                i_y_height      ,//unit: lines
+    input  logic [31:0]                                i_line_blank    ,//unit: clocks, paused while the output is stalled
+    input  logic [31:0]                                i_frame_blank   ,//unit: clocks, paused while the output is stalled
+    // output stream
+    output logic                                       o_m_axis_tvalid ,
+    input  logic                                       i_m_axis_tready ,
+    output logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]  o_m_axis_tdata  ,//RGB888 byte order: {R,G,B}
+    output logic [PIXEL_AXIS_USER_WIDTH-1:0]           o_m_axis_tuser
 );
 
-`define SOF 0                                            //don't change
-`define SOL 1                                            //don't change
-`define EOL 2                                            //don't change
-`define EOF 3                                            //don't change
+    `include "./define_isp.sv"
 
-`define i_sof i_s_axis_tuser[`SOF]                        //don't change
-`define i_sol i_s_axis_tuser[`SOL]                        //don't change
-`define i_eol i_s_axis_tuser[`EOL]                        //don't change
-`define i_eof i_s_axis_tuser[`EOF]                        //don't change
-`define i_pixel_valid (i_s_axis_tvalid & o_s_axis_tready)  //don't change
+    localparam        PIXEL_VALUE_WIDTH = (PIXEL_WIDTH == 24) ? 9 : PIXEL_WIDTH;//pattern value, 9 bits: 512-sample triangle
+    localparam        BEAT_DATA_WIDTH   = PIXEL_TAP_NUM * PIXEL_WIDTH;
+    localparam [31:0] TAP_STEP          = 32'(PIXEL_TAP_NUM);
 
-`define o_sof o_m_axis_tuser[`SOF]                        //don't change
-`define o_sol o_m_axis_tuser[`SOL]                        //don't change
-`define o_eol o_m_axis_tuser[`EOL]                        //don't change
-`define o_eof o_m_axis_tuser[`EOF]                        //don't change
-`define o_pixel_valid (o_m_axis_tvalid & i_m_axis_tready)  //don't change
+    // size and format of the current frame, taken between frames
+    logic [31:0]                                       reg_i_x_width        ;
+    logic [31:0]                                       reg_i_y_height       ;
+    logic                                              reg_i_pixelformat    ;
 
-    localparam PIXEL_VALUE_WIDTH = (PIXEL_WIDTH == 24) ? 9 : PIXEL_WIDTH;
-    localparam BEAT_DATA_WIDTH   = PIXEL_TAP_NUM * PIXEL_WIDTH;
-    localparam [31:0] TAP_STEP = 32'(PIXEL_TAP_NUM);
+    // position
+    logic [31:0]                                       cnt_x                ;//unit: pixels, first pixel of the beat
+    logic [31:0]                                       cnt_y                ;//unit: lines
+    logic [PIXEL_VALUE_WIDTH-1:0]                      cnt_frame            ;
+    logic [32:0]                                       x_end_carry          ;//carries of cnt_x + TAP_STEP - x_width
+    logic [32:0]                                       y_end_carry          ;//carries of cnt_y + 1 - y_height
+    logic                                              line_last            ;//this beat is the last of the line
+    logic                                              frame_last           ;//this line is the last of the frame
 
-    logic [31:0]                    reg_i_x_width;
-    logic [31:0]                    reg_i_y_height;
-    logic                           reg_i_pixelformat;
-    logic [31:0]                    cnt_x;
-    logic [31:0]                    cnt_y;
-    logic [PIXEL_VALUE_WIDTH-1:0]   cnt_frame;
-    logic [31:0]                    blank_cnt;
-    logic [31:0]                    blank_cnt_dec;
-    logic [32:0]                    x_end_carry;
-    logic [32:0]                    y_end_carry;
-    logic                           line_last;
-    logic                           frame_last;
-    logic                           r_i_trigger_pulse;
-    logic                           m_axis_tvalid;
-    logic                           m_axis_tready;
-    logic [PIXEL_AXIS_USER_WIDTH-1:0] m_axis_tuser;
-    logic                           trigger_pulse_flag;
-    wire  [PIXEL_VALUE_WIDTH-1:0]   pixel_base;
-    wire  [BEAT_DATA_WIDTH-1:0]     packed_tdata;
-    wire  [PIXEL_TAP_NUM-1:0] [PIXEL_VALUE_WIDTH-1:0] phase;
-    wire  [PIXEL_TAP_NUM-1:0] [8:0] green_phase;
-    wire  [PIXEL_TAP_NUM-1:0] [8:0] blue_phase;
-    wire  [PIXEL_TAP_NUM-1:0] [7:0] red;
-    wire  [PIXEL_TAP_NUM-1:0] [7:0] green;
-    wire  [PIXEL_TAP_NUM-1:0] [7:0] blue;
+    // blank
+    logic [31:0]                                       blank_cnt            ;//unit: clocks left
+    logic [31:0]                                       blank_cnt_dec        ;//blank_cnt - 1
+
+    // trigger
+    logic                                              r_i_trigger_pulse    ;
+    logic                                              trigger_pulse_flag   ;//a triggered frame is running
+
+    // stream before the output register
+    logic                                              m_axis_tvalid        ;
+    logic                                              m_axis_tready        ;
+    logic [PIXEL_AXIS_USER_WIDTH-1:0]                  m_axis_tuser         ;
+
+    // pattern
+    wire  [PIXEL_VALUE_WIDTH-1:0]                      pixel_base           ;
+    wire  [BEAT_DATA_WIDTH-1:0]                        packed_tdata         ;
+    wire  [PIXEL_TAP_NUM-1:0][PIXEL_VALUE_WIDTH-1:0]   phase                ;
+    wire  [PIXEL_TAP_NUM-1:0][8:0]                     green_phase          ;
+    wire  [PIXEL_TAP_NUM-1:0][8:0]                     blue_phase           ;
+    wire  [PIXEL_TAP_NUM-1:0][7:0]                     red                  ;
+    wire  [PIXEL_TAP_NUM-1:0][7:0]                     green                ;
+    wire  [PIXEL_TAP_NUM-1:0][7:0]                     blue                 ;
+
     genvar i;
 
     assign m_axis_tready = i_m_axis_tready;
-    assign pixel_base = cnt_frame + PIXEL_VALUE_WIDTH'(cnt_x) + PIXEL_VALUE_WIDTH'(cnt_y);
 
+    //--------------------------------------------------------------------------
+    // end of line / frame: cnt_x + TAP_STEP == x_width, cnt_y + 1 == y_height, without an adder
+    //--------------------------------------------------------------------------
     assign x_end_carry = {(cnt_x & ~reg_i_x_width) | (TAP_STEP & (cnt_x | ~reg_i_x_width)), 1'b0};
     assign y_end_carry = {cnt_y & ~reg_i_y_height, 1'b1};
     assign line_last   = !x_end_carry[32] && ((cnt_x ^ TAP_STEP ^ x_end_carry[31:0]) == reg_i_x_width);
     assign frame_last  = !y_end_carry[32] && ((cnt_y ^ y_end_carry[31:0]) == reg_i_y_height);
 
+    //--------------------------------------------------------------------------
+    // line / frame blank, counts only while the output moves
+    //--------------------------------------------------------------------------
     assign blank_cnt_dec[0] = ~blank_cnt[0];
     generate
         for(i = 1; i < 32; i++) begin : gen_blank_cnt_dec
@@ -91,23 +112,27 @@ module axis_test_partten #(
             blank_cnt <= blank_cnt_dec;
     end
 
+    //--------------------------------------------------------------------------
+    // size and format change only between frames
+    //--------------------------------------------------------------------------
     frame_gap_toggle #(
-        .TOG_WIDTH             (65                   ),
-        .PIXEL_AXIS_USER_WIDTH (PIXEL_AXIS_USER_WIDTH )
-    )
-    u_frame_gap_toggle
-    (
-        .i_pixel_clk           (i_pixel_clk                 ),
-        .i_pixel_rst_n         (i_pixel_rst_n               ),
-        .i_toggle_signal       ({i_pixelformat,i_x_width,i_y_height}),
-        .i_axis_valid_bac      (o_m_axis_tvalid             ),
-        .i_axis_tuser_bac      (o_m_axis_tuser              ),
-        .i_axis_valid_fro      (m_axis_tvalid               ),
-        .i_axis_tuser_fro      (m_axis_tuser                ),
-        .i_axis_ready          (m_axis_tready               ),
-        .o_toggle_signal       ({reg_i_pixelformat,reg_i_x_width,reg_i_y_height})
+        .TOG_WIDTH             (65                                               ),//1 + 32 + 32
+        .PIXEL_AXIS_USER_WIDTH (PIXEL_AXIS_USER_WIDTH                            )
+    ) u_frame_gap_toggle (
+        .i_pixel_clk           (i_pixel_clk                                      ),
+        .i_pixel_rst_n         (i_pixel_rst_n                                    ),
+        .i_toggle_signal       ({i_pixelformat, i_x_width, i_y_height}           ),
+        .i_axis_valid_bac      (o_m_axis_tvalid                                  ),
+        .i_axis_tuser_bac      (o_m_axis_tuser                                   ),
+        .i_axis_valid_fro      (m_axis_tvalid                                    ),
+        .i_axis_tuser_fro      (m_axis_tuser                                     ),
+        .i_axis_ready          (m_axis_tready                                    ),
+        .o_toggle_signal       ({reg_i_pixelformat, reg_i_x_width, reg_i_y_height})
     );
 
+    //--------------------------------------------------------------------------
+    // tvalid: continuous, or one frame per rising edge of i_trigger_pulse
+    //--------------------------------------------------------------------------
     always @ (posedge i_pixel_clk) begin
         if(!i_pixel_rst_n)
             r_i_trigger_pulse <= 1'b0;
@@ -125,15 +150,18 @@ module axis_test_partten #(
             trigger_pulse_flag <= 1'b0;
         end
         else if(m_axis_tuser[`EOL])
-            m_axis_tvalid <= 1'b0;
+            m_axis_tvalid      <= 1'b0;
         else if(blank_cnt == 0 && (i_trigger_mode == 0 || trigger_pulse_flag))
-            m_axis_tvalid <= 1'b1;
+            m_axis_tvalid      <= 1'b1;
         else if(i_trigger_mode == 1 && r_i_trigger_pulse == 0 && i_trigger_pulse && blank_cnt == 0) begin
             m_axis_tvalid      <= 1'b1;
             trigger_pulse_flag <= 1'b1;
         end
     end
 
+    //--------------------------------------------------------------------------
+    // position counters
+    //--------------------------------------------------------------------------
     always @ (posedge i_pixel_clk) begin
         if(!i_pixel_rst_n)
             cnt_x <= 0;
@@ -159,6 +187,9 @@ module axis_test_partten #(
             cnt_frame <= cnt_frame + 1'b1;
     end
 
+    //--------------------------------------------------------------------------
+    // tuser of the beat that moves now
+    //--------------------------------------------------------------------------
     always_comb begin
         m_axis_tuser       = '0;
         m_axis_tuser[`SOL] = cnt_x == 0 && m_axis_tvalid && m_axis_tready;
@@ -167,6 +198,9 @@ module axis_test_partten #(
         m_axis_tuser[`EOF] = frame_last && m_axis_tuser[`EOL];
     end
 
+    //--------------------------------------------------------------------------
+    // output register, enabled by i_m_axis_tready
+    //--------------------------------------------------------------------------
     always @ (posedge i_pixel_clk) begin
         if(!i_pixel_rst_n) begin
             o_m_axis_tdata  <= '0;
@@ -180,21 +214,26 @@ module axis_test_partten #(
         end
     end
 
+    //--------------------------------------------------------------------------
+    // pattern: value = frame + x + y + tap
+    //--------------------------------------------------------------------------
+    assign pixel_base = cnt_frame + PIXEL_VALUE_WIDTH'(cnt_x) + PIXEL_VALUE_WIDTH'(cnt_y);
+
     generate
         for(i = 0; i < PIXEL_TAP_NUM; i++) begin : gen_tap
             assign phase[i] = pixel_base + PIXEL_VALUE_WIDTH'(i);
 
             if(PIXEL_WIDTH == 24) begin : gen_rgb888
-                //Each channel uses a 512-sample triangle with constant phase offsets.
+                //every channel is a 512-sample triangle, the channels have constant phase offsets
                 assign green_phase[i] = pixel_base + 9'(171 + i);
                 assign blue_phase[i]  = pixel_base + 9'(341 + i);
-                assign red[i]   = phase[i][7:0] ^ {8{phase[i][8]}};
-                assign green[i] = green_phase[i][7:0] ^ {8{green_phase[i][8]}};
-                assign blue[i]  = blue_phase[i][7:0] ^ {8{blue_phase[i][8]}};
-                assign packed_tdata[i * PIXEL_WIDTH +: PIXEL_WIDTH] = reg_i_pixelformat ? {red[i],green[i],blue[i]} : {16'd0,phase[i][7:0]};
+                assign red[i]         = phase[i][7:0]       ^ {8{phase[i][8]}};
+                assign green[i]       = green_phase[i][7:0] ^ {8{green_phase[i][8]}};
+                assign blue[i]        = blue_phase[i][7:0]  ^ {8{blue_phase[i][8]}};
+                assign packed_tdata[i*PIXEL_WIDTH +: PIXEL_WIDTH] = reg_i_pixelformat ? {red[i], green[i], blue[i]} : {16'd0, phase[i][7:0]};
             end
             else begin : gen_gray
-                assign packed_tdata[i * PIXEL_WIDTH +: PIXEL_WIDTH] = phase[i];
+                assign packed_tdata[i*PIXEL_WIDTH +: PIXEL_WIDTH] = phase[i];
             end
         end
     endgenerate
