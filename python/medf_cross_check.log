@@ -9,13 +9,13 @@ examples (up, left, center, right, down) -> old+ / new+ / 5-point median
    (  0, 20, 20, 20, 10) ->  10 /  20 /  20
    ( 10, 10,255, 10, 10) ->  10 /  10 /  10
 
-== 2. edge padding, flat image 128 + noise (sigma 10), 64x48, 30 frames ==
+== 2. edge padding, flat image 128 + noise (sigma 10), 64x48, 200 frames ==
 mean (output - input) per zone, negative = darker
 mode / padding                  interior  top/bottom row  left/right col          corner
-3x3 / rtlpad                        0.00           -1.83           -2.12           -3.85
-3x3 / mirror                        0.00            0.27           -0.26           -0.55
-new+ / rtlpad                      -0.00           -2.84           -3.02           -5.36
-new+ / mirror                      -0.00            0.13           -0.07            0.37
+3x3 / rtlpad                       -0.00           -2.00           -1.96           -3.71
+3x3 / mirror                       -0.00            0.03            0.02           -0.52
+new+ / rtlpad                      -0.00           -2.96           -2.93           -5.77
+new+ / mirror                      -0.00            0.00            0.05            0.24
 edge_bias_*.bmp: 128 = no change, 1 grey level of bias drawn as 10 levels, darker = output darker
 
 == 3. 1-pixel lines: background 50, horizontal line row 10 = 200, vertical line col 20 = 200, 32x32 ==

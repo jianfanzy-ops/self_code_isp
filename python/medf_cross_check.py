@@ -121,7 +121,7 @@ def filt(img, mode, pad):
 def mode_tag(mode):
     return {MODE_3X3: '3x3', MODE_OLD_CROSS: 'cross_old', MODE_NEW_CROSS: 'cross_new'}[mode]
 
-def check_edges(frames=30):
+def check_edges(frames=200):
     print('\n== 2. edge padding, flat image 128 + noise (sigma 10), 64x48, %d frames ==' % frames)
     rnd = random.Random(2); H, W = 48, 64
     zones = {
