@@ -168,7 +168,4 @@
  
  
  
-/////DDR/////////////////////////////// 
-  parameter    	FFC_DSNU_START_ADDR    = 0			;
-  parameter    	FFC_PRNU_START_ADDR    = 32'h1E_0000;
-  parameter		FFC_STA_START_ADDR	   = 32'h5A_0000;
+

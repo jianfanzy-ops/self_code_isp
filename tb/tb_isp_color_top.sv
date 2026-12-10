@@ -408,6 +408,9 @@ module tb_isp_color_top #(
         .EN_LFFFC_AXIF_IF          (EN_LFFFC_AXIF_IF        ),
         .ACT_BLOCK_SIZE            (ACT_BLOCK_SIZE          ),
         .MAX_SEQUENCE_NUM          (MAX_SEQUENCE_NUM        ),
+        .FFC_DSNU_START_ADDR       (0                       ),//addresses of the DDR model and its data file
+        .FFC_PRNU_START_ADDR       (32'h1E_0000             ),
+        .FFC_STA_START_ADDR        (32'h5A_0000             ),
         .EN_MEDF                   (EN_MEDF                 ),
         .EN_GF                     (EN_GF                   ),
         .EN_BF                     (EN_BF                   ),

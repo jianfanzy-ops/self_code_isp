@@ -59,6 +59,9 @@ module isp_color_top #(
     parameter ACT_BLOCK_SIZE           = 128         ,
     parameter MAX_SEQUENCE_NUM         = 2000        ,
     parameter AXI_ADDR_WIDTH           = 32          ,//not used, FFC_TOP takes ADDR_WIDTH_AXI
+    parameter FFC_DSNU_START_ADDR      = 32'h1800_0000,//DDR byte address of the pixel based DSNU table
+    parameter FFC_PRNU_START_ADDR      = 32'h2000_0000,//DDR byte address of the pixel based PRNU table
+    parameter FFC_STA_START_ADDR       = 32'h3000_0000,//DDR byte address of the pixel based statistic
     //EN_BAYER_NR
     parameter EN_MEDF                  = 1           ,
     parameter EN_GF                    = 0           ,
