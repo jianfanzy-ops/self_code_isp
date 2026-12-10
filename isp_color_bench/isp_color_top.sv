@@ -13,14 +13,14 @@
 //2026/12/09           v1.1     :   add test pattern (Mono8 / RGB8 / BGR8) after the ISP, output registered with i_m_axis_tready
 //2026/12/10           v1.2     :   per-ISP settings from isp_config.sv and PIXEL_LINE_WIDTH_MAX / HEIGHT_MAX macros -> parameters
 //2026/12/10           v1.3     :   isp_config.sv removed, its settings are parameters here
-//2026/12/10           v1.4     :   every switch defaults to 0, instance template isp_color_top_inst_template.svh
+//2026/12/10           v1.4     :   every switch defaults to 0, instance template isp_color_top_inst_template.svh,
+//                                  unused PIXEL_CLK_FREQUENCE / AXI_ADDR_WIDTH / MEDF_MODE removed
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
     parameter DEVICE_SERIES            = "UltraScale",//Xilinx: UltraScale, UltraScale+
     parameter PIXEL_WIDTH              = 10          ,
     parameter PIXEL_TAP_NUM            = 4           ,
-    parameter PIXEL_CLK_FREQUENCE      = 100_000_000 ,
     parameter PIXEL_AXIS_USER_WIDTH    = 4           ,
     parameter AXI4_LITE_ADDR_WIDTH     = 32          ,
     parameter AXI4_LITE_DATA_WIDTH     = 32          ,
@@ -59,7 +59,6 @@ module isp_color_top #(
     parameter EN_LFFFC_AXIF_IF         = 0           ,
     parameter ACT_BLOCK_SIZE           = 128         ,
     parameter MAX_SEQUENCE_NUM         = 2000        ,
-    parameter AXI_ADDR_WIDTH           = 32          ,//not used, FFC_TOP takes ADDR_WIDTH_AXI
     parameter FFC_DSNU_START_ADDR      = 32'h1800_0000,//DDR byte address of the pixel based DSNU table
     parameter FFC_PRNU_START_ADDR      = 32'h2000_0000,//DDR byte address of the pixel based PRNU table
     parameter FFC_STA_START_ADDR       = 32'h3000_0000,//DDR byte address of the pixel based statistic
@@ -68,7 +67,6 @@ module isp_color_top #(
     parameter EN_GF                    = 0           ,
     parameter EN_BF                    = 0           ,
     parameter EN_SP                    = 0           ,
-    parameter MEDF_MODE                = 0           ,//0:3x3 1:"+", not used
     //EN_BAYER_DG
     parameter BAYER_DG_DECIMAL_WIDTH   = 12          ,
     //EN_BAYER_ROI

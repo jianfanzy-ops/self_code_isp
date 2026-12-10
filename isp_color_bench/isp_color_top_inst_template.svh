@@ -8,7 +8,6 @@ isp_color_top #(
     .DEVICE_SERIES                ("UltraScale"                            ),//Xilinx: UltraScale, UltraScale+
     .PIXEL_WIDTH                  (10                                      ),
     .PIXEL_TAP_NUM                (4                                       ),
-    .PIXEL_CLK_FREQUENCE          (100_000_000                             ),
     .PIXEL_AXIS_USER_WIDTH        (4                                       ),
     .AXI4_LITE_ADDR_WIDTH         (32                                      ),
     .AXI4_LITE_DATA_WIDTH         (32                                      ),
@@ -47,7 +46,6 @@ isp_color_top #(
     .EN_LFFFC_AXIF_IF             (0                                       ),
     .ACT_BLOCK_SIZE               (128                                     ),
     .MAX_SEQUENCE_NUM             (2000                                    ),
-    .AXI_ADDR_WIDTH               (32                                      ),//not used, FFC_TOP takes ADDR_WIDTH_AXI
     .FFC_DSNU_START_ADDR          (32'h1800_0000                           ),//DDR byte address of the pixel based DSNU table
     .FFC_PRNU_START_ADDR          (32'h2000_0000                           ),//DDR byte address of the pixel based PRNU table
     .FFC_STA_START_ADDR           (32'h3000_0000                           ),//DDR byte address of the pixel based statistic
@@ -56,7 +54,6 @@ isp_color_top #(
     .EN_GF                        (0                                       ),
     .EN_BF                        (0                                       ),
     .EN_SP                        (0                                       ),
-    .MEDF_MODE                    (0                                       ),//0:3x3 1:"+", not used
     //EN_BAYER_DG
     .BAYER_DG_DECIMAL_WIDTH       (12                                      ),
     //EN_BAYER_ROI

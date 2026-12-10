@@ -148,7 +148,6 @@ module tb_isp_color_top #(
     // DUT parameters
     localparam DEVICE_VENDOR          = "Xilinx"     ;//Anlu, Altera,Xilinx
     localparam DEVICE_SERIES          = "UltraScale" ;//"Ph1"
-    localparam PIXEL_CLK_FREQUENCE    = 100_000_000  ;
     localparam DUT_USER_WIDTH         = 7            ;//tuser of isp_color_top, the source fills the high bits with 0
     localparam AXI4_LITE_ADDR_WIDTH   = 32           ;
     localparam AXI4_LITE_DATA_WIDTH   = 32           ;
@@ -374,7 +373,6 @@ module tb_isp_color_top #(
         .DEVICE_SERIES             (DEVICE_SERIES        ),
         .PIXEL_WIDTH               (PIXEL_WIDTH          ),
         .PIXEL_TAP_NUM             (PIXEL_TAP_NUM        ),
-        .PIXEL_CLK_FREQUENCE       (PIXEL_CLK_FREQUENCE  ),
         .PIXEL_AXIS_USER_WIDTH     (DUT_USER_WIDTH       ),
         .AXI4_LITE_ADDR_WIDTH      (AXI4_LITE_ADDR_WIDTH ),
         .AXI4_LITE_DATA_WIDTH      (AXI4_LITE_DATA_WIDTH ),
