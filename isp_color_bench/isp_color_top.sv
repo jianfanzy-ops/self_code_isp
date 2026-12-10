@@ -385,6 +385,9 @@ module isp_color_top #(
   logic [9:0][31:0]                         	by_wb_sum_g                     ;
   logic [9:0][31:0]                         	by_wb_sum_b                     ;
   logic [9:0][31:0]                         	by_wb_num_valid                 ;
+  logic [9:0][31:0]                         	by_wb_num_color_deviation       ;
+  logic [9:0][31:0]                         	by_wb_num_too_dark              ;
+  logic [9:0][31:0]                         	by_wb_num_too_bright            ;
   logic                                       	by_wb_transform_en              ;
   logic [SEQ_MAX_NUM-1:0][15:0]               	by_wb_balance_ratio_r         =0;
   logic [SEQ_MAX_NUM-1:0][15:0]               	by_wb_balance_ratio_g         =0;
