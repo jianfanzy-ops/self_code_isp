@@ -592,7 +592,7 @@ dig_gain #(
     .PIXEL_TAP_NUM          (PIXEL_TAP_NUM          ),  
     .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH  ),  
     .DECIMALS_WIDTH         (BAYER_DG_DECIMAL_WIDTH	),
-	.GAIN_ARRY_NUM			(1						)	
+	.SEQ_MAX_NUM			(1						)	
 )
 u_dig_gain_cbg
 (
@@ -912,7 +912,6 @@ dig_gain #(
     .PIXEL_TAP_NUM          (PIXEL_TAP_NUM          ),  
     .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH  ),  
     .DECIMALS_WIDTH         (BAYER_DG_DECIMAL_WIDTH	),
-	.GAIN_ARRY_NUM			(SEQ_MAX_NUM			),
 	.SEQ_MAX_NUM			(SEQ_MAX_NUM			)
 )
 u_dig_gain
