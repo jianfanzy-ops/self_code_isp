@@ -1,5 +1,5 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_0003;//更新了测试图模块axis_test_partten.sv和tb_axis_test_partten.sv
+  parameter ISP_VERSION_NUMBER = 32'h0000_0004;//去掉isp_config.sv改为isp_color_top参数，dig_gain按帧数切换增益，i_frame_count位宽随序列数，补白平衡统计声明
 
 //EN_BAYER_CBG      0x00_0200 >>>>  0x00_02FF
   parameter ISP_REGA_by_cbg_gain_en	            = 32'h0000_0200;
