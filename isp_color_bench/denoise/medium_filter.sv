@@ -10,7 +10,7 @@
 
 //-------------------- Modification History -----------------------------------
 //2024/5/17            v1.0     :     File Created                     zhouyang  
-//2026/12/10            v1.1     :     i_medf_mode input: 0 3x3 window, 1 "+" cross, switched between frames
+//2026/12/10            v1.1     :     i_medf_mode input: 0 3x3 window, 1 "+" cross (5-point median), switched between frames
 
 module medium_filter#(
      parameter    PIXEL_WIDTH            = 10	,
@@ -233,9 +233,10 @@ u_matrix_3x3_gen
 		 for(int i=0;i<PIXEL_TAP_NUM;i++) begin 	 
 //first
              if(medf_mode) begin
-             fir_sort0_tdata[i] <= sort(pre_matrix_3x3_tdata[i][1],pre_matrix_3x3_tdata[i][1],pre_matrix_3x3_tdata[i][1]);
-             fir_sort1_tdata[i] <= sort(pre_matrix_3x3_tdata[i][3],pre_matrix_3x3_tdata[i][4],pre_matrix_3x3_tdata[i][5]);
-             fir_sort2_tdata[i] <= sort(pre_matrix_3x3_tdata[i][7],pre_matrix_3x3_tdata[i][7],pre_matrix_3x3_tdata[i][7]);
+             //"+": min/max of up-down and left-right, center padded by 0 / PIXEL_MAX
+             fir_sort0_tdata[i] <= sort(pre_matrix_3x3_tdata[i][1],pre_matrix_3x3_tdata[i][7],pre_matrix_3x3_tdata[i][7]);
+             fir_sort1_tdata[i] <= sort(pre_matrix_3x3_tdata[i][3],pre_matrix_3x3_tdata[i][5],pre_matrix_3x3_tdata[i][5]);
+             fir_sort2_tdata[i] <= sort(0,pre_matrix_3x3_tdata[i][4],PIXEL_MAX);
              end else begin
              fir_sort0_tdata[i] <= sort(pre_matrix_3x3_tdata[i][0],pre_matrix_3x3_tdata[i][1],pre_matrix_3x3_tdata[i][2]); 
              fir_sort1_tdata[i] <= sort(pre_matrix_3x3_tdata[i][3],pre_matrix_3x3_tdata[i][4],pre_matrix_3x3_tdata[i][5]);	 
@@ -243,7 +244,8 @@ u_matrix_3x3_gen
              end
 //second			 
 			 sec_sort_tdata[i][`MAX]  <= sort_min(fir_sort0_tdata[i][`MAX],fir_sort1_tdata[i][`MAX],fir_sort2_tdata[i][`MAX]);
-			 sec_sort_tdata[i][`MED]  <= sort_med(fir_sort0_tdata[i][`MED],fir_sort1_tdata[i][`MED],fir_sort2_tdata[i][`MED]);
+			 sec_sort_tdata[i][`MED]  <= medf_mode ? fir_sort2_tdata[i][`MED] ://"+": center
+			                            sort_med(fir_sort0_tdata[i][`MED],fir_sort1_tdata[i][`MED],fir_sort2_tdata[i][`MED]);
 			 sec_sort_tdata[i][`MIN]  <= sort_max(fir_sort0_tdata[i][`MIN],fir_sort1_tdata[i][`MIN],fir_sort2_tdata[i][`MIN]);	
 //third, out
 			 thi_sort_tdata[i] <= sort_med(sec_sort_tdata[i][`MAX],sec_sort_tdata[i][`MED],sec_sort_tdata[i][`MIN]);				 
