@@ -10,6 +10,7 @@
 
 //-------------------- Modification History -----------------------------------
 //2024/5/17            v1.0     :     File Created                     zhouyang  
+//2026/12/10            v1.1     :     i_medf_mode input: 0 3x3 window, 1 "+" cross, switched between frames
 
 module medium_filter#(
      parameter    PIXEL_WIDTH            = 10	,
@@ -22,6 +23,7 @@ module medium_filter#(
      input  logic                                            i_pixel_clk	  	,//    
      input  logic                                            i_pixel_rst_n		,
      input  logic                                            i_filter_en 		,
+     input  logic                                            i_medf_mode 		,//0:3x3 1:"+"
      input  logic [15:0] 									 i_x_width          ,
      input  logic [15:0] 									 i_y_height         ,
      input  logic                                            i_s_axis_tvalid  	,//
@@ -96,6 +98,7 @@ module medium_filter#(
   endfunction
   
   logic filter_en;
+  logic medf_mode;
   
   logic                                            matrix_3x3_tvalid;
   logic                                            matrix_3x3_tready;
@@ -229,9 +232,15 @@ u_matrix_3x3_gen
 		 if(i_m_axis_tready) begin
 		 for(int i=0;i<PIXEL_TAP_NUM;i++) begin 	 
 //first
+             if(medf_mode) begin
+             fir_sort0_tdata[i] <= sort(pre_matrix_3x3_tdata[i][1],pre_matrix_3x3_tdata[i][1],pre_matrix_3x3_tdata[i][1]);
+             fir_sort1_tdata[i] <= sort(pre_matrix_3x3_tdata[i][3],pre_matrix_3x3_tdata[i][4],pre_matrix_3x3_tdata[i][5]);
+             fir_sort2_tdata[i] <= sort(pre_matrix_3x3_tdata[i][7],pre_matrix_3x3_tdata[i][7],pre_matrix_3x3_tdata[i][7]);
+             end else begin
              fir_sort0_tdata[i] <= sort(pre_matrix_3x3_tdata[i][0],pre_matrix_3x3_tdata[i][1],pre_matrix_3x3_tdata[i][2]); 
              fir_sort1_tdata[i] <= sort(pre_matrix_3x3_tdata[i][3],pre_matrix_3x3_tdata[i][4],pre_matrix_3x3_tdata[i][5]);	 
              fir_sort2_tdata[i] <= sort(pre_matrix_3x3_tdata[i][6],pre_matrix_3x3_tdata[i][7],pre_matrix_3x3_tdata[i][8]); 
+             end
 //second			 
 			 sec_sort_tdata[i][`MAX]  <= sort_min(fir_sort0_tdata[i][`MAX],fir_sort1_tdata[i][`MAX],fir_sort2_tdata[i][`MAX]);
 			 sec_sort_tdata[i][`MED]  <= sort_med(fir_sort0_tdata[i][`MED],fir_sort1_tdata[i][`MED],fir_sort2_tdata[i][`MED]);
@@ -254,20 +263,20 @@ u_matrix_3x3_gen
   
   
 frame_gap_toggle #(
-     .TOG_WIDTH              (1),
+     .TOG_WIDTH              (2),
      .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH)        
 )
 u_frame_gap_toggle
 (
      .i_pixel_clk	    (i_pixel_clk              ),//    
      .i_pixel_rst_n     (i_pixel_rst_n            ),//
-     .i_toggle_signal   (i_filter_en              ),//
+     .i_toggle_signal   ({i_medf_mode,i_filter_en}),//
      .i_axis_valid_bac  (r_matrix_3x3_tvalid[3]   ),//
      .i_axis_tuser_bac  (r_matrix_3x3_tuser[3]    ),//
      .i_axis_valid_fro  (i_s_axis_tvalid          ),//
      .i_axis_tuser_fro  (i_s_axis_tuser           ),//
      .i_axis_ready      (i_m_axis_tready          ),   	 
-     .o_toggle_signal   (filter_en                ) 
+     .o_toggle_signal   ({medf_mode,filter_en}    ) 
 );
   
  

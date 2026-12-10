@@ -10,6 +10,7 @@
 
 //-------------------- Modification History -----------------------------------
 //2024/5/17            v1.0     :     File Created                     zhouyang  
+//2026/12/10            v1.1     :     i_medf_mode input to medium_filter
 module NR_TOP#(
      parameter    DEVICE_VENDOR          = "Anlu",
      parameter    DEVICE_SERIES          = "Ph1" ,
@@ -26,6 +27,7 @@ module NR_TOP#(
      input  logic                                            i_pixel_clk	  	,//    
      input  logic                                            i_pixel_rst_n		,
      input  logic [1 :0]                                     i_filter_sel 		,
+     input  logic                                            i_medf_mode 		,//0:3x3 1:"+"
      input  logic [2 :0]	                                 i_sp_weight        , 
      input  logic [15:0] 									 i_x_width          ,
      input  logic [15:0] 									 i_y_height         , 
@@ -80,6 +82,7 @@ u_medium_filter
      .i_pixel_clk	    (i_pixel_clk	  ),
      .i_pixel_rst_n		(i_pixel_rst_n	  ),  
      .i_filter_en 		(i_filter_sel == 1),
+     .i_medf_mode 		(i_medf_mode      ),
      .i_x_width         (i_x_width        ),
      .i_y_height	    (i_y_height       ),
      .i_s_axis_tvalid   (i_s_axis_tvalid  ),

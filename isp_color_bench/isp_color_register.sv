@@ -92,6 +92,7 @@
 //EN_BAYER_NR  0x00_0700 >>>>  0x00_07FF                     
   parameter ISP_REGA_by_filter_sel              = 32'h0000_0700;
   parameter ISP_REGA_by_sp_weight               = 32'h0000_0704;
+  parameter ISP_REGA_by_medf_mode               = 32'h0000_0708;//median filter 0:3x3 1:"+"
 											             
 //EN_BAYER_ROI      0x00_0800 >>>>  0x00_08FF                     
   parameter ISP_REGA_by_roi_width               = 32'h0000_0800;

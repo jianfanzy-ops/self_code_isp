@@ -15,6 +15,7 @@
 //2026/12/10           v1.3     :   isp_config.sv removed, its settings are parameters here
 //2026/12/10           v1.4     :   every switch defaults to 0, instance template isp_color_top_inst_template.svh,
 //                                  unused PIXEL_CLK_FREQUENCE / AXI_ADDR_WIDTH / MEDF_MODE removed
+//2026/12/10           v1.5     :   median filter 3x3 / "+" mode from register ISP_REGA_by_medf_mode
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -348,6 +349,7 @@ module isp_color_top #(
   logic                                       	by_nr_tready;
 	
   logic [1:0]								  	by_filter_sel     =0;
+  logic      								  	by_medf_mode      =0;//0:3x3 1:"+"
   logic [2:0]								  	by_sp_weight      =0;
 	
   logic                                       	by_bf_lut_wr_en     =0;
@@ -875,6 +877,7 @@ if(EN_BAYER_NR /* && PIXEL_TYPE == "MONO" */) begin : MD_BAYER_NR_MONO
      .i_pixel_clk	        (i_pixel_clk	       ),
      .i_pixel_rst_n		    (i_pixel_rst_n         ),  
      .i_filter_sel 		    (by_filter_sel 	       ),
+     .i_medf_mode 		    (by_medf_mode  	       ),
 	 .i_sp_weight           (by_sp_weight          ),  
      .i_x_width             (i_width   	           ),
      .i_y_height            (i_height 	           ),
@@ -1527,6 +1530,7 @@ endgenerate
 				 ISP_REGA_by_lut_en                       : if(EN_BAYER_LUT)    by_lut_en                        <= i_s_axilite_wdata; 
 //EN_BAYER_NR                                                                                                    
 				 ISP_REGA_by_filter_sel                   : if(EN_BAYER_NR)     by_filter_sel                    <= i_s_axilite_wdata; 
+				 ISP_REGA_by_medf_mode                    : if(EN_BAYER_NR)     by_medf_mode                     <= i_s_axilite_wdata; 
 				 ISP_REGA_by_sp_weight                    : if(EN_BAYER_NR)     by_sp_weight                     <= i_s_axilite_wdata; 	
 //EN_BAYER_FFC     
                  ISP_REGA_by_pffc_sta_fra_num             : if(EN_BAYER_FFC)    by_pffc_sta_fra_num				 <= i_s_axilite_wdata; 	
@@ -1707,6 +1711,7 @@ endgenerate
 		 ISP_REGA_by_lut_en                       	: if(EN_BAYER_LUT)      o_s_axilite_rdata <= by_lut_en; 
 //EN_BAYER_NR                                     	                        
 		 ISP_REGA_by_filter_sel                   	: if(EN_BAYER_NR)       o_s_axilite_rdata <= by_filter_sel; 
+		 ISP_REGA_by_medf_mode                    	: if(EN_BAYER_NR)       o_s_axilite_rdata <= by_medf_mode ; 
 		 ISP_REGA_by_sp_weight                    	: if(EN_BAYER_NR)       o_s_axilite_rdata <= by_sp_weight; 		
 //EN_BAYER_FFC                           	
 		 ISP_REGA_by_pffc_sta_start	              	: if(EN_BAYER_FFC)      o_s_axilite_rdata <= by_pffc_sta_start	; 	
