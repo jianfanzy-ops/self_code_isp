@@ -9,8 +9,8 @@ module axis_test_partten #(
     input  logic                                              i_trigger_mode   , //1: trigger mode, 0: continuous mode
     input  logic                                              i_trigger_pulse  , //Rising edge triggers one frame when idle
     input  logic                                              i_pixelformat    , //0: Mono8, 1: RGB8, latched between frames
-    input  logic [15:0]                                       i_x_width        , //Pixels per line, a multiple of PIXEL_TAP_NUM
-    input  logic [15:0]                                       i_y_height       ,
+    input  logic [31:0]                                       i_x_width        , //Pixels per line, a multiple of PIXEL_TAP_NUM
+    input  logic [31:0]                                       i_y_height       ,
     input  logic [31:0]                                       i_line_blank     , //Line blank cycles, paused while the output beat is stalled
     input  logic [31:0]                                       i_frame_blank    , //Frame blank cycles, paused while the output beat is stalled
     output logic                                              o_m_axis_tvalid  ,
@@ -38,18 +38,18 @@ module axis_test_partten #(
 
     localparam PIXEL_VALUE_WIDTH = (PIXEL_WIDTH == 24) ? 9 : PIXEL_WIDTH;
     localparam BEAT_DATA_WIDTH   = PIXEL_TAP_NUM * PIXEL_WIDTH;
-    localparam [15:0] TAP_STEP = 16'(PIXEL_TAP_NUM);
+    localparam [31:0] TAP_STEP = 32'(PIXEL_TAP_NUM);
 
-    logic [15:0]                    reg_i_x_width;
-    logic [15:0]                    reg_i_y_height;
+    logic [31:0]                    reg_i_x_width;
+    logic [31:0]                    reg_i_y_height;
     logic                           reg_i_pixelformat;
-    logic [15:0]                    cnt_x;
-    logic [15:0]                    cnt_y;
+    logic [31:0]                    cnt_x;
+    logic [31:0]                    cnt_y;
     logic [PIXEL_VALUE_WIDTH-1:0]   cnt_frame;
     logic [31:0]                    blank_cnt;
     logic [31:0]                    blank_cnt_dec;
-    logic [16:0]                    x_end_carry;
-    logic [16:0]                    y_end_carry;
+    logic [32:0]                    x_end_carry;
+    logic [32:0]                    y_end_carry;
     logic                           line_last;
     logic                           frame_last;
     logic                           r_i_trigger_pulse;
@@ -72,8 +72,8 @@ module axis_test_partten #(
 
     assign x_end_carry = {(cnt_x & ~reg_i_x_width) | (TAP_STEP & (cnt_x | ~reg_i_x_width)), 1'b0};
     assign y_end_carry = {cnt_y & ~reg_i_y_height, 1'b1};
-    assign line_last   = !x_end_carry[16] && ((cnt_x ^ TAP_STEP ^ x_end_carry[15:0]) == reg_i_x_width);
-    assign frame_last  = !y_end_carry[16] && ((cnt_y ^ y_end_carry[15:0]) == reg_i_y_height);
+    assign line_last   = !x_end_carry[32] && ((cnt_x ^ TAP_STEP ^ x_end_carry[31:0]) == reg_i_x_width);
+    assign frame_last  = !y_end_carry[32] && ((cnt_y ^ y_end_carry[31:0]) == reg_i_y_height);
 
     assign blank_cnt_dec[0] = ~blank_cnt[0];
     generate
@@ -92,7 +92,7 @@ module axis_test_partten #(
     end
 
     frame_gap_toggle #(
-        .TOG_WIDTH             (33                   ),
+        .TOG_WIDTH             (65                   ),
         .PIXEL_AXIS_USER_WIDTH (PIXEL_AXIS_USER_WIDTH )
     )
     u_frame_gap_toggle
