@@ -240,7 +240,8 @@ isp_framebuffer_write#(
   .AXI_DATA_WIDTH			(AXI_DATA_WIDTH				),
   .AXI_MAX_BURST_LEN 		(AXI_MAX_BURST_LEN			), 
   .ONE_MAX_BURST_BYTE		(ONE_MAX_BURST_BYTE			),
-  .AXIF_NUM					(AXIF_NUM					)
+  .AXIF_NUM					(AXIF_NUM					),
+  .PIXEL_LINE_WIDTH_MAX		(PIXEL_LINE_WIDTH_MAX		)
 )		
 u_isp_framebuffer_write
 (			 						 
@@ -272,7 +273,9 @@ isp_framebuffer_read#(
   .AXI_MAX_BURST_LEN 		(AXI_MAX_BURST_LEN 			), 
   .ONE_MAX_BURST_BYTE		(ONE_MAX_BURST_BYTE			),
   .AXIF_NUM					(AXIF_NUM					),
-  .ONE_LINE_NEED_ADDR		(ONE_LINE_NEED_ADDR			)
+  .ONE_LINE_NEED_ADDR		(ONE_LINE_NEED_ADDR			),
+  .PIXEL_LINE_WIDTH_MAX		(PIXEL_LINE_WIDTH_MAX		),
+  .PIXEL_LINE_HEIGHT_MAX	(PIXEL_LINE_HEIGHT_MAX		)
 )
 u_isp_framebuffer_read
 (

@@ -5,13 +5,16 @@ module dig_gain #(
     parameter    PIXEL_TAP_NUM          = 4,            
     parameter    PIXEL_AXIS_USER_WIDTH  = 7,            
     parameter    DECIMALS_WIDTH         = 12,
-    parameter	 GAIN_ARRY_NUM			= 8 
+    parameter	 GAIN_ARRY_NUM			= 8 ,
+    parameter	 SEQ_MAX_NUM			= 8  //entries of i_frame_count
 )(
     input                                            	i_pixel_clk,
     input                                            	i_pixel_rst_n,
     input                                            	i_enable,        
     input  [GAIN_ARRY_NUM-1:0][15:0]					i_dig_gain_array, 
+    input                                               i_seq_rst       ,
     input  [7:0]										i_seq_num		, 
+    input  [SEQ_MAX_NUM-1:0][15:0]                      i_frame_count   ,
  
     input  logic                                     	i_s_axis_tvalid,
     output logic                                     	o_s_axis_tready,
@@ -52,20 +55,38 @@ logic [$clog2(GAIN_ARRY_NUM)-1:0]         gain_index   =0;
 logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH+GAIN_WIDTH-1:0]         shifted_result;
 logic [GAIN_ARRY_NUM-1:0][15:0]			  r_i_dig_gain_array;
  
+logic [15:0]                              seq_frame_cnt  ;
+
 assign o_s_axis_tready = i_m_axis_tready;
 
 // ============================================================================
 always @(posedge i_pixel_clk) begin
-    if (i_m_axis_tready) begin
-        if (i_s_axis_tvalid & i_s_axis_tuser[`SOF] & i_s_axis_tuser[`FIR_FRAME])  
+    if ( i_seq_rst ) begin
+        gain_index <= 0;
+        seq_frame_cnt  <=  'd1  ;
+    end
+    else if (i_m_axis_tready) begin
+        if (i_s_axis_tvalid & i_s_axis_tuser[`SOF] & i_s_axis_tuser[`FIR_FRAME]) begin
             gain_index <= 0;
+            seq_frame_cnt  <=  'd1  ;
+        end
         else if (i_s_axis_tvalid && i_s_axis_tuser[`SOF]) begin
-            if (gain_index == i_seq_num - 1) begin
-                gain_index <= 0;
+
+            if ( seq_frame_cnt < i_frame_count[gain_index] ) begin
+                seq_frame_cnt  <=  seq_frame_cnt + 'd1  ;
             end
             else begin
-                gain_index <= gain_index + 1;
+
+                seq_frame_cnt  <=  'd1  ;
+
+                if (gain_index == i_seq_num - 1) begin
+                    gain_index <= 0;
+                end
+                else begin
+                    gain_index <= gain_index + 1;
+                end
             end
+
         end
     end
 end

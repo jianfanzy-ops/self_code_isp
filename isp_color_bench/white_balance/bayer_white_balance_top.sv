@@ -29,7 +29,7 @@ module bayer_white_balance_top
      input                     	                             	i_wb_update_out             ,
      input                                                      i_seq_rst                   ,	 
 	 input  [$clog2(SEQ_MAX_NUM)-1:0]						 	i_seq_num			  		,
-     input  [7:0][15:0]                                         i_frame_count               ,
+     input  [SEQ_MAX_NUM-1:0][15:0]                             i_frame_count               ,
 	 input  [1:0]              	                             	i_bayer_mode                ,//0: rggb 1: grbg 2: bggr 3: gbrg
 	 input  [PIXEL_WIDTH - 1 : 0]                            	i_threshold_value_min       ,// 
 	 input  [PIXEL_WIDTH - 1 : 0]                            	i_threshold_value_max       ,//  

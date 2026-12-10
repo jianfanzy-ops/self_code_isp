@@ -15,7 +15,8 @@ module isp_framebuffer_write#(
   parameter AXI_DATA_WIDTH			= 0	  			,
   parameter AXI_MAX_BURST_LEN 		= AXI_DATA_WIDTH/8 * 256 > 4096 ? 4096/(AXI_DATA_WIDTH/8) : 256,
   parameter ONE_MAX_BURST_BYTE		= AXI_MAX_BURST_LEN * AXI_DATA_WIDTH/8,
-  parameter AXIF_NUM				= 1
+  parameter AXIF_NUM				= 1   ,
+  parameter PIXEL_LINE_WIDTH_MAX	= 4096 //unit: pixels, sets the FIFO depth
 )		
 (			 						 
   input  logic                       				i_pixel_clk        		, 
@@ -39,9 +40,9 @@ module isp_framebuffer_write#(
 );
 
   `include "./../define_isp.sv" 
-  `include "./../isp_config.sv"
  
   localparam FIFO_RESET_CYCLE = 8;
+  localparam FBC_FIFO_DEPTH_NUM = (PIXEL_LINE_WIDTH_MAX*2+4096-1)/4096;//unit: AXI_MAX_BURST_LEN, one 16-bit line
   parameter  FIFO_DEPTH = FBC_FIFO_DEPTH_NUM*AXI_MAX_BURST_LEN; 
  
   localparam S_WR_IDLE     = 4'b0_001;//wr idle

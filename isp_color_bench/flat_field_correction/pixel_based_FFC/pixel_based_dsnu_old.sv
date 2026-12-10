@@ -16,6 +16,7 @@ module pixel_based_dsnu_old #(
      parameter	PIXEL_WIDTH				= 8  	,
      parameter	PIXEL_TAP_NUM			= 8  	,  
 	 parameter	PIXEL_LINE_WIDTH_MAX	= 4096	, 
+	 parameter	PIXEL_LINE_HEIGHT_MAX	= 4096	,
 	 parameter	PIXEL_AXIS_USER_WIDTH	= 4  	,    
 	 parameter	AXI_DATA_WIDTH			= 0	 	,
 	 parameter	AXI_MAX_BURST_LEN 		= AXI_DATA_WIDTH/8 * 256 > 4096 ? 4096/(AXI_DATA_WIDTH/8) : 256,
@@ -105,7 +106,9 @@ isp_framebuffer_read#(
   .AXI_DATA_WIDTH			(AXI_DATA_WIDTH				),
   .AXI_MAX_BURST_LEN 		(AXI_MAX_BURST_LEN 			), 
   .ONE_MAX_BURST_BYTE		(ONE_MAX_BURST_BYTE			),
-  .ONE_LINE_NEED_ADDR		(ONE_LINE_NEED_ADDR			)
+  .ONE_LINE_NEED_ADDR		(ONE_LINE_NEED_ADDR			),
+  .PIXEL_LINE_WIDTH_MAX		(PIXEL_LINE_WIDTH_MAX		),
+  .PIXEL_LINE_HEIGHT_MAX	(PIXEL_LINE_HEIGHT_MAX		)
 )
 u_isp_framebuffer_read
 (

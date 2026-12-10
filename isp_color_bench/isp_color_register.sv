@@ -139,6 +139,10 @@
   parameter ISP_REGA_by_dig_coe6				= 32'h0000_0F38;  
   parameter ISP_REGA_by_dig_coe7				= 32'h0000_0F3C;  
 
+//Demosaic	0x00_1000 >>>>  0x00_10FF 
+  parameter ISP_REGA_by_dms_en					= 32'h0000_1000;//0:disable 1:Enable  
+  parameter ISP_REGA_by_rgb_type				= 32'h0000_1004;//0:RGB8 1:BGR8  
+
 //PARAMETER SEQ_FRAME_NUM      0x00_F000 >>>>  0x00_FFFF 
   parameter ISP_REGA_by_seq_frame_num_coe0		= 32'h0000_F000;//ISP_REGA_by_seq_frame_num_coe0+i*4    
   parameter ISP_REGA_by_seq_frame_num_coe1		= 32'h0000_F004;  

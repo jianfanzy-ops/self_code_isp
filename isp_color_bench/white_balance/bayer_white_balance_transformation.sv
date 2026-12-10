@@ -26,7 +26,7 @@ module bayer_white_balance_transformation #(
 	 input                                                   i_transform_en        ,
      input                                                   i_seq_rst             ,
 	 input  [$clog2(SEQ_MAX_NUM)-1:0]						 i_seq_num			   ,
-     input  [7:0][15:0]                                      i_frame_count         ,
+     input  [SEQ_MAX_NUM-1:0][15:0]                          i_frame_count         ,
 	 input  [1 :0]                                           i_bayer_mode          , //0: rggb 1: grbg 2: bggr 3: gbrg
      input  [SEQ_MAX_NUM-1:0][15:0]                      	 i_balance_ratio_r     , 
      input  [SEQ_MAX_NUM-1:0][15:0]                      	 i_balance_ratio_g     , 

@@ -12,6 +12,7 @@
 //2025/3/6             v1.0     :   File Created                       zhouyang  
 //2026/12/09           v1.1     :   add test pattern (Mono8 / RGB8 / BGR8) after the ISP, output registered with i_m_axis_tready
 //2026/12/10           v1.2     :   per-ISP settings from isp_config.sv and PIXEL_LINE_WIDTH_MAX / HEIGHT_MAX macros -> parameters
+//2026/12/10           v1.3     :   isp_config.sv removed, its settings are parameters here
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -57,11 +58,15 @@ module isp_color_top #(
     parameter EN_LFFFC_AXIF_IF         = 1           ,
     parameter ACT_BLOCK_SIZE           = 128         ,
     parameter MAX_SEQUENCE_NUM         = 2000        ,
+    parameter AXI_ADDR_WIDTH           = 32          ,//not used, FFC_TOP takes ADDR_WIDTH_AXI
     //EN_BAYER_NR
     parameter EN_MEDF                  = 1           ,
     parameter EN_GF                    = 0           ,
     parameter EN_BF                    = 0           ,
     parameter EN_SP                    = 0           ,
+    parameter MEDF_MODE                = 0           ,//0:3x3 1:"+", not used
+    //EN_BAYER_DG
+    parameter BAYER_DG_DECIMAL_WIDTH   = 12          ,
     //EN_BAYER_ROI
     parameter EN_BAYER_ROI_X           = 1           ,
     parameter EN_BAYER_ROI_Y           = 0           ,
@@ -70,6 +75,26 @@ module isp_color_top #(
     parameter BIN_OR_DEC_MAX_MODE      = "4x4"       ,
     //EN_BAYER_WB
     parameter EN_BAYER_WB_STA          = 0           ,
+    parameter BAYER_WB_STA_PIXEL_WIDTH = 8           ,// <= PIXEL_WIDTH
+    parameter BAYER_WB_WDECIMALS_WIDTH = 12          ,// <  12
+    //EN_BAYER_CCM
+    parameter BAYER_CCM_DECIMAIL_WIDTH = 12          ,
+    parameter BAYER_CCM_INTEGER_WIDTH  = 4           ,
+    //EN_BAYER_BC
+    parameter BC_WIDTH                 = 7           ,
+    parameter BC_DECIMAL_WIDTH         = 5           ,
+    //RGB / YUV / output stages, not used yet
+    parameter EN_RGB_DMS               = 0           ,
+    parameter EN_RGB_CCM               = 0           ,
+    parameter EN_RGB_LUT               = 0           ,
+    parameter EN_YUV_R2Y               = 0           ,
+    parameter EN_YUV_NR                = 0           ,
+    parameter EN_YUV_EE                = 0           ,
+    parameter EN_YUV_BC                = 0           ,
+    parameter EN_YUV_Y_LUT             = 0           ,
+    parameter EN_YUV_HS                = 0           ,
+    parameter EN_OUT_SELE              = 0           ,
+    parameter EN_OUT_CSC               = 0           ,
     //global
     parameter SEQ_MAX_NUM              = 32          ,
     //test pattern and output
@@ -209,7 +234,6 @@ module isp_color_top #(
  
 `include "./define_isp.sv"
 `include "./isp_color_register.sv"
-`include "./isp_config.sv"
 
   logic 	 	r_i_first_frame_flag=0;
   logic 	 	first_frame_flag_neg;
@@ -888,7 +912,8 @@ dig_gain #(
     .PIXEL_TAP_NUM          (PIXEL_TAP_NUM          ),  
     .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH  ),  
     .DECIMALS_WIDTH         (BAYER_DG_DECIMAL_WIDTH	),
-	.GAIN_ARRY_NUM			(SEQ_MAX_NUM			)	
+	.GAIN_ARRY_NUM			(SEQ_MAX_NUM			),
+	.SEQ_MAX_NUM			(SEQ_MAX_NUM			)
 )
 u_dig_gain
 (

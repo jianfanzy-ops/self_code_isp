@@ -8,8 +8,8 @@
 //                               inside the ISP are saved as BMP files in ../pic/out/, the simulation stops by
 //                               itself when every axis_img_save has saved its frames.
 //                               Frames 0 .. CONT_FRAME-1: tvalid and tready continuous, later frames: both random.
-//                               Pixel width and pixels per beat come from isp_config.sv (`ISP_PIXEL_WIDTH,
-//                               `ISP_PIXEL_TAP_NUM), the stages from its EN_* parameters.
+//                               Pixel width and pixels per beat are the parameters CHANNEL_WIDTH and
+//                               PIXEL_TAP_NUM, the stages are the EN_* parameters.
 //                               All paths are relative to the scripts folder (../pic = <project>/pic).
 // Creat Date            :       2026/11/27
 // Module Name           :       tb_isp_color_top
@@ -21,13 +21,64 @@
 //2026/11/27           v1.0     :     File Created, from tb_img_sim
 
 module tb_isp_color_top #(
-    parameter IMG_FILE              = "../pic/denoise/noise_mono.bmp",//input image, path from the scripts folder
-    parameter PIXEL_AXIS_USER_WIDTH = 4   ,//tuser of the source: 0:SOF 1:SOL 2:EOL 3:EOF
-    parameter SRC_SEL               = 0   ,//0: image pixels, 1: counter, pixel x in the line
-    parameter FRAME_NUM             = 1   ,//frames sent, every axis_img_save waits for this many frames
-    parameter CONT_FRAME            = 0   ,//frames before it: tvalid / tready continuous, from it on: random
-    parameter LINE_GAP              = 16  ,//unit: clocks between two lines
-    parameter FRAME_GAP             = 64   //unit: clocks after the last line of a frame
+    parameter IMG_FILE                 = "../pic/denoise/noise_mono.bmp",//input image, path from the scripts folder
+    parameter PIXEL_AXIS_USER_WIDTH    = 4      ,//tuser of the source: 0:SOF 1:SOL 2:EOL 3:EOF
+    parameter SRC_SEL                  = 0      ,//0: image pixels, 1: counter, pixel x in the line
+    parameter FRAME_NUM                = 5      ,//frames saved by every axis_img_save, output frames follow TSP_SEQ_*
+    parameter CONT_FRAME               = 0      ,//frames before it: tvalid / tready continuous, from it on: random
+    parameter LINE_GAP                 = 16     ,//unit: clocks between two lines
+    parameter FRAME_GAP                = 64     ,//unit: clocks after the last line of a frame
+    //isp_color_top settings, passed to the DUT, -G overrides them
+    parameter PIXEL_TAP_NUM            = 2      ,//pixels per beat
+    parameter CHANNEL_WIDTH            = 8      ,//8-bit image values are shifted up to this width
+    parameter AXI_ADDR_WIDTH           = 32     ,
+    parameter PIXEL_LINE_WIDTH_MAX     = 640    ,//unit: pixels
+    parameter PIXEL_LINE_HEIGHT_MAX    = 480    ,//unit: lines
+    parameter PIXEL_TYPE               = "BAYER",//"MONO","BAYER"
+    //module switches
+    parameter EN_BAYER_CBG             = 0      ,//0;
+    parameter EN_BAYER_DPC             = 0      ,//1;
+    parameter EN_BAYER_FFC             = 0      ,//1;
+    parameter EN_BAYER_NR              = 0      ,//0;
+    parameter EN_BAYER_DG              = 0      ,//1;
+    parameter EN_BAYER_WB              = 0      ,//1;
+    parameter EN_BAYER_CCM             = 0      ,//1;
+    parameter EN_BAYER_ROI             = 0      ,//1;
+    parameter EN_BAYER_BN_DCM          = 0      ,//1;
+    parameter EN_BAYER_RVSX            = 0      ,//1;
+    parameter EN_BAYER_GMC             = 0      ,//1;
+    parameter EN_BAYER_BC              = 0      ,//1;
+    parameter EN_BAYER_LUT             = 0      ,//1;
+    //EN_STREAM_TO_BE_CONTINUE
+    parameter EN_STREAM_TO_BE_CONTINUE = 0      ,
+    //EN_BAYER_DPC
+    parameter EN_DPC_STA               = 1      ,
+    parameter EN_DPC_DYN               = 0      ,
+    parameter SDP_NUM                  = 1024   ,
+    //EN_BAYER_FFC
+    parameter EN_PFFC                  = 1      ,
+    parameter EN_CFFC                  = 0      ,
+    parameter EN_LFFC                  = 1      ,
+    parameter EN_LFFC_ON_CARD          = 0      ,
+    parameter EN_STATISTIC             = 1      ,
+    parameter EN_LFFFC_AXIF_IF         = 1      ,
+    parameter ACT_BLOCK_SIZE           = 128    ,
+    parameter MAX_SEQUENCE_NUM         = 2000   ,
+    //EN_BAYER_NR
+    parameter EN_MEDF                  = 1      ,
+    parameter EN_GF                    = 0      ,
+    parameter EN_BF                    = 0      ,
+    parameter EN_SP                    = 0      ,
+    //EN_BAYER_ROI
+    parameter EN_BAYER_ROI_X           = 1      ,
+    parameter EN_BAYER_ROI_Y           = 0      ,
+    //EN_BAYER_BN_DCM
+    parameter EN_BN                    = 1      ,
+    parameter BIN_OR_DEC_MAX_MODE      = "4x4"  ,
+    //EN_BAYER_WB
+    parameter EN_BAYER_WB_STA          = 0      ,
+    //global
+    parameter SEQ_MAX_NUM              = 32
 );
     //other images:
     //  ../pic/denoise/noise.bmp          ../pic/minecraft.bmp                   ../pic/ccm/ball_RGGB.bmp
@@ -37,13 +88,12 @@ module tb_isp_color_top #(
     import bmp_pkg::*;
 
     `include "isp_color_register.sv"
-    `include "isp_config.sv"
     `include "define_isp.sv"
 
-    localparam PIXEL_TAP_NUM = `ISP_PIXEL_TAP_NUM;           //pixels per beat
     localparam CHANNEL_NUM   = 1;                            //isp_color_top takes one channel (gray / Bayer)
-    localparam CHANNEL_WIDTH = `ISP_PIXEL_WIDTH;             //8-bit image values are shifted up to this width
     localparam PIXEL_WIDTH   = CHANNEL_NUM*CHANNEL_WIDTH;
+    localparam OUT_CHANNEL_NUM = 3;                          //isp_color_top output: RGB888 {R,G,B}, mono: R = G = B
+    localparam OUT_PIXEL_WIDTH = OUT_CHANNEL_NUM*8;
 
     // clock and reset
     logic                                            pixel_clk       = 0  ;
@@ -125,6 +175,19 @@ module tb_isp_color_top #(
     logic [31:0]                                     lf_ffc_y_block_num_max;
     logic [31:0]                                     lf_ffc_x_block_num_act;
     logic [31:0]                                     lf_ffc_y_block_num_act;
+
+    // test pattern, replaces the ISP output
+    logic                                            tsp_en            = 0  ;//1: test pattern out
+    logic                                            tsp_trigger_mode  = 0  ;//1: trigger mode 0: continuous mode
+    logic                                            tsp_trigger_pulse = 0  ;//rising edge: one frame in trigger mode
+    logic [31:0]                                     tsp_line_blank    = 16 ;//unit: pixel clocks
+    logic [31:0]                                     tsp_frame_blank   = 64 ;//unit: pixel clocks
+    logic                                            tsp_pixelformat   = 0  ;//0: Mono8 1: RGB8
+    // output frame k: bit k, changed at the SOF of frame k-1 (takes effect in the frame gap)
+    localparam int                                   TSP_SEQ_NUM       = 5  ;
+    localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_EN        = 5'b01110;//0: ISP 1: test pattern
+    localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_FMT       = 5'b01100;//0: Mono8 1: RGB8
+    localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_RGB_TYPE  = 5'b01000;//by_rgb_type 0: RGB8 1: BGR8
 
     // register access
     logic                                            wr_en           = 0  ;
@@ -236,7 +299,7 @@ module tb_isp_color_top #(
     logic [15:0]                                     isp_o_height         ;
     logic                                            dut_axis_tvalid      ;
     logic                                            dut_axis_tready = 0  ;
-    logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]       dut_axis_tdata       ;//pixels that are saved
+    logic [PIXEL_TAP_NUM-1:0][OUT_PIXEL_WIDTH-1:0]   dut_axis_tdata       ;//pixels that are saved
     logic [DUT_USER_WIDTH-1:0]                       dut_axis_tuser       ;
 
     initial begin
@@ -296,7 +359,46 @@ module tb_isp_color_top #(
         .AXI4_LITE_ADDR_WIDTH      (AXI4_LITE_ADDR_WIDTH ),
         .AXI4_LITE_DATA_WIDTH      (AXI4_LITE_DATA_WIDTH ),
         .ADDR_WIDTH_AXI            (AXI_ADDR_WIDTH       ),
-        .AXI_DATA_WIDTH            (AXI_DATA_WIDTH       )
+        .AXI_DATA_WIDTH            (AXI_DATA_WIDTH       ),
+        .PIXEL_LINE_WIDTH_MAX      (PIXEL_LINE_WIDTH_MAX    ),
+        .PIXEL_LINE_HEIGHT_MAX     (PIXEL_LINE_HEIGHT_MAX   ),
+        .PIXEL_TYPE                (PIXEL_TYPE              ),
+        .EN_BAYER_CBG              (EN_BAYER_CBG            ),
+        .EN_BAYER_DPC              (EN_BAYER_DPC            ),
+        .EN_BAYER_FFC              (EN_BAYER_FFC            ),
+        .EN_BAYER_NR               (EN_BAYER_NR             ),
+        .EN_BAYER_DG               (EN_BAYER_DG             ),
+        .EN_BAYER_WB               (EN_BAYER_WB             ),
+        .EN_BAYER_CCM              (EN_BAYER_CCM            ),
+        .EN_BAYER_ROI              (EN_BAYER_ROI            ),
+        .EN_BAYER_BN_DCM           (EN_BAYER_BN_DCM         ),
+        .EN_BAYER_RVSX             (EN_BAYER_RVSX           ),
+        .EN_BAYER_GMC              (EN_BAYER_GMC            ),
+        .EN_BAYER_BC               (EN_BAYER_BC             ),
+        .EN_BAYER_LUT              (EN_BAYER_LUT            ),
+        .EN_STREAM_TO_BE_CONTINUE  (EN_STREAM_TO_BE_CONTINUE),
+        .EN_DPC_STA                (EN_DPC_STA              ),
+        .EN_DPC_DYN                (EN_DPC_DYN              ),
+        .SDP_NUM                   (SDP_NUM                 ),
+        .EN_PFFC                   (EN_PFFC                 ),
+        .EN_CFFC                   (EN_CFFC                 ),
+        .EN_LFFC                   (EN_LFFC                 ),
+        .EN_LFFC_ON_CARD           (EN_LFFC_ON_CARD         ),
+        .EN_STATISTIC              (EN_STATISTIC            ),
+        .EN_LFFFC_AXIF_IF          (EN_LFFFC_AXIF_IF        ),
+        .ACT_BLOCK_SIZE            (ACT_BLOCK_SIZE          ),
+        .MAX_SEQUENCE_NUM          (MAX_SEQUENCE_NUM        ),
+        .EN_MEDF                   (EN_MEDF                 ),
+        .EN_GF                     (EN_GF                   ),
+        .EN_BF                     (EN_BF                   ),
+        .EN_SP                     (EN_SP                   ),
+        .EN_BAYER_ROI_X            (EN_BAYER_ROI_X          ),
+        .EN_BAYER_ROI_Y            (EN_BAYER_ROI_Y          ),
+        .EN_BN                     (EN_BN                   ),
+        .BIN_OR_DEC_MAX_MODE       (BIN_OR_DEC_MAX_MODE     ),
+        .EN_BAYER_WB_STA           (EN_BAYER_WB_STA         ),
+        .SEQ_MAX_NUM               (SEQ_MAX_NUM             ),
+        .OUT_PIXEL_WIDTH           (OUT_PIXEL_WIDTH      )
     ) u_isp_color_top (
         .i_pixel_clk               (pixel_clk            ),
         .i_pixel_rst_n             (deploy_done          ),
@@ -307,8 +409,18 @@ module tb_isp_color_top #(
         .i_y_sensor_flip           (0                    ),
         .i_first_frame_flag        (0                    ),
         .i_seq_num                 (1                    ),
+        .i_seq_rst                 (1'b0                 ),
         .o_width                   (isp_o_width          ),
         .o_height                  (isp_o_height         ),
+        .o_isp_en_info             (                     ),
+        .i_tsp_en                  (tsp_en               ),
+        .i_tsp_trigger_mode        (tsp_trigger_mode     ),
+        .i_tsp_trigger_pulse       (tsp_trigger_pulse    ),
+        .i_tsp_pixelformat         (tsp_pixelformat      ),
+        .i_tsp_x_width             (img_width            ),
+        .i_tsp_y_height            (img_height           ),
+        .i_tsp_line_blank          (tsp_line_blank       ),
+        .i_tsp_frame_blank         (tsp_frame_blank      ),
         .i_s_axis_tvalid           (src_axis_tvalid      ),
         .o_s_axis_tready           (src_axis_tready      ),
         .i_s_axis_tdata            (src_axis_tdata       ),
@@ -594,7 +706,7 @@ module tb_isp_color_top #(
             REGISTER_WR(ISP_REGA_by_binning_r_shift, (BIN_OR_DEC_MODE > 0 && BIN_OR_DEC_SEL > 0) ? 2**BIN_OR_DEC_MODE : 0);
         end
         if(EN_BAYER_NR & EN_BF) begin
-            for(int i=0;i<(2**`ISP_PIXEL_WIDTH)*3;i++)
+            for(int i=0;i<(2**CHANNEL_WIDTH)*3;i++)
                 REGISTER_WR(ISP_REGA_by_bf_LUT_START_ADDR+(i*4), GsGr_mem[i]);
             REGISTER_RD(ISP_REGA_by_bf_LUT_START_ADDR+(4*4));
             REGISTER_WR(ISP_REGA_by_filter_sel, 3);
@@ -667,8 +779,8 @@ module tb_isp_color_top #(
             REGISTER_WR(ISP_REGA_by_ccm_ratio_cc8  , 0    );
             REGISTER_WR(ISP_REGA_by_ccm_ratio_cc9  , 4096 );
         end
-        if(EN_BAYER_GMC && `ISP_PIXEL_WIDTH <= 10) begin
-            for(int i=0;i<2**`ISP_PIXEL_WIDTH;i++)
+        if(EN_BAYER_GMC && CHANNEL_WIDTH <= 10) begin
+            for(int i=0;i<2**CHANNEL_WIDTH;i++)
                 REGISTER_WR(ISP_REGA_by_lut_LUT_START_ADDR+(i*4), lut_value[i]);
             REGISTER_RD(ISP_REGA_by_lut_LUT_START_ADDR+(200*4));
         end
@@ -711,13 +823,33 @@ module tb_isp_color_top #(
     end
 
     //--------------------------------------------------------------------------
+    // output source and format of every output frame, from TSP_SEQ_*
+    //--------------------------------------------------------------------------
+    initial begin
+        automatic int k = 0;
+        tsp_en          <= TSP_SEQ_EN [0];
+        tsp_pixelformat <= TSP_SEQ_FMT[0];
+        while(!deploy_done) @ (posedge pixel_clk);
+        forever begin
+            @ (posedge pixel_clk);
+            if(dut_axis_tvalid & dut_axis_tready & dut_axis_tuser[`SOF] && k+1 < TSP_SEQ_NUM) begin
+                k++;
+                tsp_en          <= TSP_SEQ_EN [k];
+                tsp_pixelformat <= TSP_SEQ_FMT[k];
+                if(TSP_SEQ_RGB_TYPE[k] != TSP_SEQ_RGB_TYPE[k-1])
+                    REGISTER_WR(ISP_REGA_by_rgb_type, TSP_SEQ_RGB_TYPE[k]);
+            end
+        end
+    end
+
+    //--------------------------------------------------------------------------
     // output images: the ISP output, and every enabled stage inside the ISP
     //--------------------------------------------------------------------------
     axis_img_save #(
-        .PIXEL_WIDTH           (PIXEL_WIDTH          ),
+        .PIXEL_WIDTH           (OUT_PIXEL_WIDTH      ),
         .PIXEL_TAP_NUM         (PIXEL_TAP_NUM        ),
         .PIXEL_AXIS_USER_WIDTH (DUT_USER_WIDTH       ),
-        .CHANNEL_NUM           (CHANNEL_NUM          ),
+        .CHANNEL_NUM           (OUT_CHANNEL_NUM      ),
         .FRAME_NUM             (FRAME_NUM            )
     ) u_img_save (
         .i_pixel_clk           (pixel_clk            ),
@@ -824,8 +956,13 @@ module tb_isp_color_top #(
         pixel_rst_n <= 1'b1;
         while(!deploy_done) @ (posedge pixel_clk);             //registers written
         repeat(10) @ (posedge pixel_clk);
-        for(int f=0;f<FRAME_NUM;f++)
-            u_img_source.send_frame(img, f >= CONT_FRAME, LINE_GAP, FRAME_GAP);
+        fork begin                                                //frames go on until every axis_img_save is done
+            automatic int f = 0;
+            forever begin
+                u_img_source.send_frame(img, f >= CONT_FRAME, LINE_GAP, FRAME_GAP);
+                f++;
+            end
+        end join_none
         wait(save_done == save_num);                              //every axis_img_save has saved its frames
         repeat(100) @ (posedge pixel_clk);
         $display("> Simulate Done: %0d frames, %0d saved streams, output in %s", FRAME_NUM, save_num, out_dir);

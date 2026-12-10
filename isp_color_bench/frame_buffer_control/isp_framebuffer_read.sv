@@ -18,7 +18,9 @@ module isp_framebuffer_read#(
   parameter AXI_MAX_BURST_LEN 	= AXI_DATA_WIDTH/8 * 256 > 4096 ? 4096/(AXI_DATA_WIDTH/8) : 256,
   parameter ONE_MAX_BURST_BYTE	= AXI_MAX_BURST_LEN * AXI_DATA_WIDTH/8,
   parameter	ONE_LINE_NEED_ADDR	= 0,
-  parameter AXIF_NUM			= 1  
+  parameter AXIF_NUM			= 1  ,
+  parameter PIXEL_LINE_WIDTH_MAX  = 4096 ,//unit: pixels, sets the FIFO depth
+  parameter PIXEL_LINE_HEIGHT_MAX = 4096  //unit: lines, start line when the sensor is flipped
 )
 (
   input  logic                       					i_pixel_clk       			, 
@@ -48,8 +50,8 @@ module isp_framebuffer_read#(
 );
   
   `include "./../define_isp.sv" 
-  `include "./../isp_config.sv"
   
+  localparam FBC_FIFO_DEPTH_NUM = (PIXEL_LINE_WIDTH_MAX*2+4096-1)/4096;//unit: AXI_MAX_BURST_LEN, one 16-bit line
   parameter FIFO_DEPTH = FBC_FIFO_DEPTH_NUM*AXI_MAX_BURST_LEN;
   parameter FIFO_RESET_CYCLE = 8;
   parameter LATENCY			 = 3;
@@ -169,7 +171,7 @@ module isp_framebuffer_read#(
 //Set the burst length to AXI_MAX_BURST_LEN
 							
 						if(~frame_sync_cdc)
-							 y_start_line <= y_sensor_flip ? `PIXEL_LINE_HEIGHT_MAX - y_start - 1'b1 : y_start;  
+							 y_start_line <= y_sensor_flip ? PIXEL_LINE_HEIGHT_MAX - y_start - 1'b1 : y_start;  
 							 
 						if(~frame_sync_cdc)
 							 axif_rd_adrs <= start_addr + frame_read_start_addr;	
