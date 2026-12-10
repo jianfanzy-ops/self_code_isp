@@ -125,6 +125,7 @@ u_bayer_white_balance_transformation
 (
      .i_pixel_clk              (i_pixel_clk         ),
 	 .i_pixel_rst_n            (i_pixel_rst_n       ),
+	 .i_seq_rst                (i_seq_rst           ),
 	 .i_seq_num				   (i_seq_num			),
      .i_frame_count            (i_frame_count       ),	
 	 .i_transform_en           (i_transform_en      ),

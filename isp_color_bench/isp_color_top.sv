@@ -119,8 +119,8 @@ module isp_color_top #(
     input  logic                                           i_tsp_trigger_mode           ,//1: trigger mode 0: continuous mode
     input  logic                                           i_tsp_trigger_pulse          ,//rising edge outputs one frame in trigger mode
     input  logic                                           i_tsp_pixelformat            ,//0: Mono8 1: RGB8, taken between frames
-    input  logic [15:0]                                    i_tsp_x_width                ,
-    input  logic [15:0]                                    i_tsp_y_height               ,
+    input  logic [31:0]                                    i_tsp_x_width                ,
+    input  logic [31:0]                                    i_tsp_y_height               ,
     input  logic [31:0]                                    i_tsp_line_blank             ,//unit: i_pixel_clk
     input  logic [31:0]                                    i_tsp_frame_blank            ,//unit: i_pixel_clk
     input  logic                                           i_s_axis_tvalid              ,
