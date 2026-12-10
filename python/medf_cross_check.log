@@ -1,0 +1,23 @@
+== 1. window level ==
+3x3  vs 9-point median          :  462144 windows, 0 mismatches
+new+ vs 5-point median          :  232768 windows, 0 mismatches
+old+ vs med3(up,down,med3(l,c,r)):  200000 windows, 0 mismatches
+old+ vs 5-point median          :  200000 windows, 39538 mismatches (19.8%)
+examples (up, left, center, right, down) -> old+ / new+ / 5-point median
+   (  0, 10, 10, 10,  0) ->   0 /  10 /  10
+   ( 10,  0, 10,  0, 10) ->  10 /  10 /  10
+   (  0, 20, 20, 20, 10) ->  10 /  20 /  20
+   ( 10, 10,255, 10, 10) ->  10 /  10 /  10
+
+== 2. edge padding, flat image 128 + noise (sigma 10), 64x48, 30 frames ==
+mean (output - input) per zone, negative = darker
+mode / padding                  interior  top/bottom row  left/right col          corner
+3x3 / rtl pad                       0.00           -1.83           -2.12           -3.85
+3x3 / mirror                        0.00            0.27           -0.26           -0.55
+new+ / rtl pad                     -0.00           -2.84           -3.02           -5.36
+new+ / mirror                      -0.00            0.13           -0.07            0.37
+
+== 3. 1-pixel lines: background 50, horizontal line row 10 = 200, vertical line col 20 = 200, 32x32 ==
+3x3   horizontal line kept: False  vertical line kept: False
+old+  horizontal line kept: False  vertical line kept: True
+new+  horizontal line kept: True   vertical line kept: True
