@@ -24,4 +24,5 @@
 `define  RGGB                    0 
 `define  GRBG                    1 
 `define  BGGR                    2 
-`define  GBRG                    3
+`define  GBRG                    3 
+  

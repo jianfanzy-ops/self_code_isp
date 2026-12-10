@@ -1,2 +1,170 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-	parameter ISP_VERSION_NUMBER = 32'h0000_0003;//版本号移到isp_color_register.sv，新增tb_isp_color_top和三家仿真库模板
+  parameter ISP_VERSION_NUMBER = 32'h0000_0003;//鏇存柊浜嗘祴璇曞浘妯″潡axis_test_partten.sv鍜宼b_axis_test_partten.sv
+
+//EN_BAYER_CBG      0x00_0200 >>>>  0x00_02FF
+  parameter ISP_REGA_by_cbg_gain_en	            = 32'h0000_0200;
+  parameter ISP_REGA_by_cbg_gain	            = 32'h0000_0204;
+		
+//EN_BAYER_DPC      0x00_0300 >>>>  0x00_03FF
+  parameter ISP_REGA_RO_by_dpc_sta_num_max      = 32'h0000_0300;
+  parameter ISP_REGA_by_dpc_dyn_threshold       = 32'h0000_0304;
+  parameter ISP_REGA_by_dpc_en                  = 32'h0000_0308;
+  
+
+//EN_BAYER_FFC      0x00_0400 >>>>  0x00_04FF 
+  parameter ISP_REGA_by_pffc_sta_start	        = 32'h0000_0400;
+  parameter ISP_REGA_by_pffc_sta_fra_num        = 32'h0000_0404;
+  parameter ISP_REGA_by_pffc_dsnu_en            = 32'h0000_0408;
+  parameter ISP_REGA_by_pffc_prnu_en            = 32'h0000_040c; 
+  
+  parameter ISP_REGA_by_dsnu_en                 = 32'h0000_0410;
+  parameter ISP_REGA_by_dsnu_sta_once           = 32'h0000_0414;
+  parameter ISP_REGA_by_prnu_en                 = 32'h0000_0418; 	 
+  parameter ISP_REGA_by_prnu_sta_once           = 32'h0000_041c;
+  
+  parameter	ISP_REGA_by_lf_ffc_seq_max_num		= 32'h0000_0420; 
+  parameter ISP_REGA_by_lf_ffc_en               = 32'h0000_0424;
+  parameter ISP_REGA_by_lf_ffc_sta_once         = 32'h0000_0428;
+  parameter ISP_REGA_by_lf_ffc_x_block_num_max  = 32'h0000_042C;
+  parameter ISP_REGA_by_lf_ffc_y_block_num_max  = 32'h0000_0430; 
+  parameter ISP_REGA_by_lf_ffc_x_block_num_act  = 32'h0000_0434;
+  parameter ISP_REGA_by_lf_ffc_y_block_num_act  = 32'h0000_0438; 
+  parameter ISP_REGA_by_lf_ffc_block_size	    = 32'h0000_043C; 
+ 
+  
+//EN_WB      0x00_0500 >>>>  0x00_06FF 
+
+  parameter ISP_REGA_by_wb_wb_update_out              = 32'h0000_0500;
+  parameter ISP_REGA_by_wb_bayer_mode                 = 32'h0000_0504;
+  parameter ISP_REGA_by_wb_threshold_value_min        = 32'h0000_0508;
+  parameter ISP_REGA_by_wb_threshold_value_max        = 32'h0000_050C;
+  parameter ISP_REGA_by_wb_color_deviation_percentage = 32'h0000_0510;
+  parameter ISP_REGA_by_wb_roi_x                      = 32'h0000_0514;
+  parameter ISP_REGA_by_wb_roi_x_width                = 32'h0000_0518;
+  parameter ISP_REGA_by_wb_roi_y                      = 32'h0000_051C;
+  parameter ISP_REGA_by_wb_roi_y_height               = 32'h0000_0520;
+/*parameter ISP_REGAby_wb_sum_r0                     = 32'h0000_052C;   
+  parameter ISP_REGAby_wb_sum_r1                     = 32'h0000_0530;
+  parameter ISP_REGAby_wb_sum_r2                     = 32'h0000_0534;
+  parameter ISP_REGAby_wb_sum_r3                     = 32'h0000_0538;
+  parameter ISP_REGAby_wb_sum_r4                     = 32'h0000_053C;
+  parameter ISP_REGAby_wb_sum_r5                     = 32'h0000_0540;
+  parameter ISP_REGAby_wb_sum_r6                     = 32'h0000_0544;
+  parameter ISP_REGAby_wb_sum_r7                     = 32'h0000_0548;
+  parameter ISP_REGAby_wb_sum_r8                     = 32'h0000_054C;*/ 
+  parameter ISP_REGA_by_wb_sum_r_roi                  = 32'h0000_0550;
+/*parameter ISP_REGAby_wb_sum_g0                     = 32'h0000_0554;
+  parameter ISP_REGAby_wb_sum_g1                     = 32'h0000_0558;
+  parameter ISP_REGAby_wb_sum_g2                     = 32'h0000_055C;
+  parameter ISP_REGAby_wb_sum_g3                     = 32'h0000_0560;
+  parameter ISP_REGAby_wb_sum_g4                     = 32'h0000_0564;
+  parameter ISP_REGAby_wb_sum_g5                     = 32'h0000_0568;
+  parameter ISP_REGAby_wb_sum_g6                     = 32'h0000_056C;
+  parameter ISP_REGAby_wb_sum_g7                     = 32'h0000_0570;
+  parameter ISP_REGAby_wb_sum_g8                     = 32'h0000_0574; */
+  parameter ISP_REGA_by_wb_sum_g_roi                  = 32'h0000_0578;
+/*parameter ISP_REGAby_wb_sum_b0                     = 32'h0000_057C;
+  parameter ISP_REGAby_wb_sum_b1                     = 32'h0000_0580;
+  parameter ISP_REGAby_wb_sum_b2                     = 32'h0000_0584;
+  parameter ISP_REGAby_wb_sum_b3                     = 32'h0000_0588;
+  parameter ISP_REGAby_wb_sum_b4                     = 32'h0000_058C;
+  parameter ISP_REGAby_wb_sum_b5                     = 32'h0000_0590;
+  parameter ISP_REGAby_wb_sum_b6                     = 32'h0000_0594;
+  parameter ISP_REGAby_wb_sum_b7                     = 32'h0000_0598;
+  parameter ISP_REGAby_wb_sum_b8                     = 32'h0000_059C; */
+  parameter ISP_REGA_by_wb_sum_b_roi                  = 32'h0000_05A0;
+/*  parameter ISP_REGAby_wb_num_valid0                 = 32'h0000_05A4;
+  parameter ISP_REGAby_wb_num_valid1                 = 32'h0000_05A8;
+  parameter ISP_REGAby_wb_num_valid2                 = 32'h0000_05AC;
+  parameter ISP_REGAby_wb_num_valid3                 = 32'h0000_05B0;
+  parameter ISP_REGAby_wb_num_valid4                 = 32'h0000_05B4;
+  parameter ISP_REGAby_wb_num_valid5                 = 32'h0000_05B8;
+  parameter ISP_REGAby_wb_num_valid6                 = 32'h0000_05BC;
+  parameter ISP_REGAby_wb_num_valid7                 = 32'h0000_05C0;
+  parameter ISP_REGAby_wb_num_valid8                 = 32'h0000_05C4; */
+  parameter ISP_REGA_by_wb_num_valid_roi              = 32'h0000_05C8;
+  parameter ISP_REGA_by_wb_transform_en               = 32'h0000_05CC; 
+  parameter ISP_REGA_by_wb_balance_ratio_r            = 32'h0000_05D0;//ISP_REGA_by_wb_balance_ratio_r+i*0x10
+  parameter ISP_REGA_by_wb_balance_ratio_g            = 32'h0000_05D4;//ISP_REGA_by_wb_balance_ratio_g+i*0x10
+  parameter ISP_REGA_by_wb_balance_ratio_b            = 32'h0000_05D8;//ISP_REGA_by_wb_balance_ratio_b+i*0x10
+                                    
+									
+//EN_BAYER_NR  0x00_0700 >>>>  0x00_07FF                     
+  parameter ISP_REGA_by_filter_sel              = 32'h0000_0700;
+  parameter ISP_REGA_by_sp_weight               = 32'h0000_0704;
+											             
+//EN_BAYER_ROI      0x00_0800 >>>>  0x00_08FF                     
+  parameter ISP_REGA_by_roi_width               = 32'h0000_0800;
+  parameter ISP_REGA_by_roi_height              = 32'h0000_0804;
+  parameter ISP_REGA_by_roi_x_offset            = 32'h0000_0808;
+  parameter ISP_REGA_by_roi_y_offset            = 32'h0000_080C;
+  parameter ISP_REGA_RO_by_roi_xstep            = 32'h0000_0810;
+  parameter ISP_REGA_RO_by_roi_ystep            = 32'h0000_0814;
+//EN_BAYER_BN_DCM   0x00_0900 >>>>  0x00_09FF                     
+  parameter ISP_REGA_by_bin_or_dec_sel          = 32'h0000_0900;
+  parameter ISP_REGA_by_bin_or_dec_mode         = 32'h0000_0904;
+  parameter ISP_REGA_by_binning_r_shift         = 32'h0000_0908; 
+  parameter ISP_REGA_by_bd_support              = 32'h0000_090C;
+//EN_BAYER_GMC      0x00_0A00 >>>>  0x00_0AFF                    
+  parameter ISP_REGA_by_gamma_en                = 32'h0000_0A00;
+//EN_BAYER_LUT      0x00_0B00 >>>>  0x00_0BFF                             
+  parameter ISP_REGA_by_lut_en                  = 32'h0000_0B00;
+												          
+//EN_BAYER_BC       0x00_0C00 >>>>  0x00_0CFF                    
+  parameter ISP_REGA_by_brightness              = 32'h0000_0C00;
+  parameter ISP_REGA_by_contrast	            = 32'h0000_0C04;
+
+//EN_BAYER_RVS      0x00_0D00 >>>>  0x00_0DFF 
+  parameter	ISP_REGA_by_reverse_x_en			= 32'h0000_0D00;
+//EN_BAYER_CCM      0x00_0E00 >>>>  0x00_0EFF 
+  parameter ISP_REGA_by_ccm_en                  = 32'h0000_0E00;
+  parameter ISP_REGA_by_ccm_ratio_cc1	        = 32'h0000_0E04;
+  parameter ISP_REGA_by_ccm_ratio_cc2	        = 32'h0000_0E08;
+  parameter ISP_REGA_by_ccm_ratio_cc3	        = 32'h0000_0E0C;
+  parameter ISP_REGA_by_ccm_ratio_cc4	        = 32'h0000_0E10;
+  parameter ISP_REGA_by_ccm_ratio_cc5	        = 32'h0000_0E14;
+  parameter ISP_REGA_by_ccm_ratio_cc6	        = 32'h0000_0E18;
+  parameter ISP_REGA_by_ccm_ratio_cc7	        = 32'h0000_0E1C;
+  parameter ISP_REGA_by_ccm_ratio_cc8	        = 32'h0000_0E20;
+  parameter ISP_REGA_by_ccm_ratio_cc9	        = 32'h0000_0E24;
+  
+//EN_BAYER_CCM      0x00_0E00 >>>>  0x00_0EFF 
+  parameter ISP_REGA_by_dig_en  				= 32'h0000_0F00;  
+  parameter ISP_REGA_by_dig_coe0				= 32'h0000_0F20;//ISP_REGA_by_dig_coe0+i*4  
+  parameter ISP_REGA_by_dig_coe1				= 32'h0000_0F24;  
+  parameter ISP_REGA_by_dig_coe2				= 32'h0000_0F28;  
+  parameter ISP_REGA_by_dig_coe3				= 32'h0000_0F2C;  
+  parameter ISP_REGA_by_dig_coe4				= 32'h0000_0F30;  
+  parameter ISP_REGA_by_dig_coe5				= 32'h0000_0F34;  
+  parameter ISP_REGA_by_dig_coe6				= 32'h0000_0F38;  
+  parameter ISP_REGA_by_dig_coe7				= 32'h0000_0F3C;  
+
+//PARAMETER SEQ_FRAME_NUM      0x00_F000 >>>>  0x00_FFFF 
+  parameter ISP_REGA_by_seq_frame_num_coe0		= 32'h0000_F000;//ISP_REGA_by_seq_frame_num_coe0+i*4    
+  parameter ISP_REGA_by_seq_frame_num_coe1		= 32'h0000_F004;  
+  parameter ISP_REGA_by_seq_frame_num_coe2		= 32'h0000_F008;  
+  parameter ISP_REGA_by_seq_frame_num_coe3		= 32'h0000_F00C;  
+  parameter ISP_REGA_by_seq_frame_num_coe4		= 32'h0000_F010;  
+  parameter ISP_REGA_by_seq_frame_num_coe5		= 32'h0000_F014;  
+  parameter ISP_REGA_by_seq_frame_num_coe6		= 32'h0000_F018;  
+  parameter ISP_REGA_by_seq_frame_num_coe7		= 32'h0000_F01C;
+
+   
+  
+//Look Up Table
+  parameter ISP_REGA_by_gmc_LUT_START_ADDR        = 32'h0001_0000;
+  parameter ISP_REGA_by_lut_LUT_START_ADDR        = 32'h0001_4000;
+  parameter ISP_REGA_by_bf_LUT_START_ADDR         = 32'h0001_8000;
+  parameter ISP_REGA_by_cffc_dsnu_LUT_START_ADDR  = 32'h0002_4000;
+  parameter ISP_REGA_by_cffc_prnu_LUT_START_ADDR  = 32'h0003_4000;
+  parameter ISP_REGA_by_lffc_LUT_START_ADDR       = 32'h0004_4000;
+  parameter ISP_REGA_by_lffc_LUT_SEQ_ADDR		  = 32'h0005_A000;
+  parameter ISP_REGA_by_dpc_LUT_START_ADDR        = 32'h0006_0000;
+  parameter ISP_REGA_END_ADDR                     = 32'h0010_0000;
+ 
+ 
+ 
+/////DDR/////////////////////////////// 
+  parameter    	FFC_DSNU_START_ADDR    = 0			;
+  parameter    	FFC_PRNU_START_ADDR    = 32'h1E_0000;
+  parameter		FFC_STA_START_ADDR	   = 32'h5A_0000;
