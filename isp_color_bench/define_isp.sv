@@ -6,6 +6,7 @@
 `define WB_FLAG  4                                       //don't change
 `define CCM_FLAG 5                                       //don't change
 `define FIR_FRAME 6                                       //don't change
+`define ISP_USER_WIDTH_MIN (`FIR_FRAME+1)                //tuser bits the ISP needs: highest flag above + 1, update with a new flag
 
 
 														 

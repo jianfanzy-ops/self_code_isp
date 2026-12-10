@@ -20,6 +20,7 @@
 //2026/12/10           v1.7     :   test pattern settings change only while the stream is stopped (ISP in reset):
 //                                  frame gap switching, test pattern restart and ISP SOF alignment removed
 //2026/12/10           v1.8     :   tuser bits [W-1:7] pass the ISP (were 0), PIXEL_AXIS_USER_WIDTH default 7
+//2026/12/10           v1.9     :   elaboration error when PIXEL_AXIS_USER_WIDTH < `ISP_USER_WIDTH_MIN
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -27,7 +28,7 @@ module isp_color_top #(
     parameter PIXEL_WIDTH              = 10          ,
     parameter PIXEL_TAP_NUM            = 4           ,
     parameter PIXEL_CLK_FREQUENCE      = 100_000_000 ,//not used
-    parameter PIXEL_AXIS_USER_WIDTH    = 7           ,//>= 7: [3:0] SOF SOL EOL EOF, [6:4] ISP flags, [W-1:7] passed to the output
+    parameter PIXEL_AXIS_USER_WIDTH    = 7           ,//>= `ISP_USER_WIDTH_MIN (define_isp.sv): [3:0] SOF SOL EOL EOF, ISP flags, higher bits passed to the output
     parameter AXI4_LITE_ADDR_WIDTH     = 32          ,
     parameter AXI4_LITE_DATA_WIDTH     = 32          ,
     parameter ADDR_WIDTH_AXI           = 32          ,
@@ -260,11 +261,16 @@ module isp_color_top #(
    
   assign first_frame_flag_neg = r_i_first_frame_flag & (~i_first_frame_flag);
 
-  //input tuser: [6] first frame flag made here, the other bits pass ([5:4] or-ed by WB / CCM, [W-1:7] to the output)
+  //input tuser: first frame flag made here, the other bits pass (WB / CCM flags or-ed later, bits from `ISP_USER_WIDTH_MIN up to the output)
   logic [PIXEL_AXIS_USER_WIDTH-1:0]           in_tuser;
   always_comb begin
       in_tuser             = i_s_axis_tuser;
       in_tuser[`FIR_FRAME] = axis_tuser_bit6;
+  end
+
+  //the ISP flags live in tuser: a narrower PIXEL_AXIS_USER_WIDTH stops the elaboration
+  if(PIXEL_AXIS_USER_WIDTH < `ISP_USER_WIDTH_MIN) begin : CHK_USER_WIDTH
+      $error("PIXEL_AXIS_USER_WIDTH = %0d, must be >= %0d (ISP flags in tuser, define_isp.sv)", PIXEL_AXIS_USER_WIDTH, `ISP_USER_WIDTH_MIN);
   end
   
   //EN_STREAM_TO_BE_CONTINUE

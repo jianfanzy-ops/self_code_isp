@@ -9,7 +9,7 @@ isp_color_top #(
     .PIXEL_WIDTH                  (10                                      ),
     .PIXEL_TAP_NUM                (4                                       ),
     .PIXEL_CLK_FREQUENCE          (100_000_000                             ),//not used
-    .PIXEL_AXIS_USER_WIDTH        (7                                       ),//>= 7: [3:0] SOF SOL EOL EOF, [6:4] ISP flags, [W-1:7] passed to the output
+    .PIXEL_AXIS_USER_WIDTH        (7                                       ),//>= `ISP_USER_WIDTH_MIN (define_isp.sv): [3:0] SOF SOL EOL EOF, ISP flags, higher bits passed to the output
     .AXI4_LITE_ADDR_WIDTH         (32                                      ),
     .AXI4_LITE_DATA_WIDTH         (32                                      ),
     .ADDR_WIDTH_AXI               (32                                      ),
