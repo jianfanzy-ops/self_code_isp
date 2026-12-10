@@ -16,7 +16,7 @@
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
-    parameter DEVICE_SERIES            = "artixuplus",//artixuplus
+    parameter DEVICE_SERIES            = "UltraScale",//Xilinx: UltraScale, UltraScale+
     parameter PIXEL_WIDTH              = 10          ,
     parameter PIXEL_TAP_NUM            = 4           ,
     parameter PIXEL_CLK_FREQUENCE      = 100_000_000 ,

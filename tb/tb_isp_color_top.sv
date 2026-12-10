@@ -141,8 +141,8 @@ module tb_isp_color_top #(
     // DUT: change this block for another module
     //--------------------------------------------------------------------------
     // DUT parameters
-    localparam DEVICE_VENDOR          = "Altera"     ;//Anlu, Altera
-    localparam DEVICE_SERIES          = " "          ;//"Ph1"
+    localparam DEVICE_VENDOR          = "Xilinx"     ;//Anlu, Altera,Xilinx
+    localparam DEVICE_SERIES          = "UltraScale" ;//"Ph1"
     localparam PIXEL_CLK_FREQUENCE    = 100_000_000  ;
     localparam DUT_USER_WIDTH         = 7            ;//tuser of isp_color_top, the source fills the high bits with 0
     localparam AXI4_LITE_ADDR_WIDTH   = 32           ;
