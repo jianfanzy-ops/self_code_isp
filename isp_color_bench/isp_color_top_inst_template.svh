@@ -8,6 +8,7 @@ isp_color_top #(
     .DEVICE_SERIES                ("UltraScale"                            ),//Xilinx: UltraScale, UltraScale+
     .PIXEL_WIDTH                  (10                                      ),
     .PIXEL_TAP_NUM                (4                                       ),
+    .PIXEL_CLK_FREQUENCE          (100_000_000                             ),//not used
     .PIXEL_AXIS_USER_WIDTH        (4                                       ),
     .AXI4_LITE_ADDR_WIDTH         (32                                      ),
     .AXI4_LITE_DATA_WIDTH         (32                                      ),

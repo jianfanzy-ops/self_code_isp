@@ -14,7 +14,7 @@
 //2026/12/10           v1.2     :   per-ISP settings from isp_config.sv and PIXEL_LINE_WIDTH_MAX / HEIGHT_MAX macros -> parameters
 //2026/12/10           v1.3     :   isp_config.sv removed, its settings are parameters here
 //2026/12/10           v1.4     :   every switch defaults to 0, instance template isp_color_top_inst_template.svh,
-//                                  unused PIXEL_CLK_FREQUENCE / AXI_ADDR_WIDTH / MEDF_MODE removed
+//                                  unused AXI_ADDR_WIDTH / MEDF_MODE removed, PIXEL_CLK_FREQUENCE kept (not used)
 //2026/12/10           v1.5     :   median filter 3x3 / "+" mode from register ISP_REGA_by_medf_mode
  
 module isp_color_top #(
@@ -22,6 +22,7 @@ module isp_color_top #(
     parameter DEVICE_SERIES            = "UltraScale",//Xilinx: UltraScale, UltraScale+
     parameter PIXEL_WIDTH              = 10          ,
     parameter PIXEL_TAP_NUM            = 4           ,
+    parameter PIXEL_CLK_FREQUENCE      = 100_000_000 ,//not used
     parameter PIXEL_AXIS_USER_WIDTH    = 4           ,
     parameter AXI4_LITE_ADDR_WIDTH     = 32          ,
     parameter AXI4_LITE_DATA_WIDTH     = 32          ,

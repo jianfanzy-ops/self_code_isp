@@ -1,5 +1,6 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_0005;//中值滤波加十字形五点中值模式(寄存器0x0708)，FFC DDR地址改为顶层参数，测试图宽高32位，白平衡补连i_seq_rst，顶层开关默认关、默认Xilinx UltraScale，删除未使用参数
+  parameter ISP_VERSION_NUMBER = 32'h0000_0006;//顶层恢复参数PIXEL_CLK_FREQUENCE（目前未使用）
+//0x0000_0005：中值滤波加十字形五点中值模式(寄存器0x0708)，FFC DDR地址改为顶层参数，测试图宽高32位，白平衡补连i_seq_rst，顶层开关默认关、默认Xilinx UltraScale，删除未使用参数
 
 //EN_BAYER_CBG      0x00_0200 >>>>  0x00_02FF
   parameter ISP_REGA_by_cbg_gain_en	            = 32'h0000_0200;
