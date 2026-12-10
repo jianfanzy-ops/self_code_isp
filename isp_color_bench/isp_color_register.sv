@@ -1,5 +1,5 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_0004;//去掉isp_config.sv改为isp_color_top参数，dig_gain按帧数切换增益，i_frame_count位宽随序列数，补白平衡统计声明
+  parameter ISP_VERSION_NUMBER = 32'h0000_0005;//中值滤波加十字形五点中值模式(寄存器0x0708)，FFC DDR地址改为顶层参数，测试图宽高32位，白平衡补连i_seq_rst，顶层开关默认关、默认Xilinx UltraScale，删除未使用参数
 
 //EN_BAYER_CBG      0x00_0200 >>>>  0x00_02FF
   parameter ISP_REGA_by_cbg_gain_en	            = 32'h0000_0200;
