@@ -13,6 +13,7 @@
 //2026/12/09           v1.1     :   add test pattern (Mono8 / RGB8 / BGR8) after the ISP, output registered with i_m_axis_tready
 //2026/12/10           v1.2     :   per-ISP settings from isp_config.sv and PIXEL_LINE_WIDTH_MAX / HEIGHT_MAX macros -> parameters
 //2026/12/10           v1.3     :   isp_config.sv removed, its settings are parameters here
+//2026/12/10           v1.4     :   every switch defaults to 0, instance template isp_color_top_inst_template.svh
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -46,16 +47,16 @@ module isp_color_top #(
     //EN_STREAM_TO_BE_CONTINUE
     parameter EN_STREAM_TO_BE_CONTINUE = 0           ,
     //EN_BAYER_DPC
-    parameter EN_DPC_STA               = 1           ,
+    parameter EN_DPC_STA               = 0           ,
     parameter EN_DPC_DYN               = 0           ,
     parameter SDP_NUM                  = 1024        ,
     //EN_BAYER_FFC
-    parameter EN_PFFC                  = 1           ,
+    parameter EN_PFFC                  = 0           ,
     parameter EN_CFFC                  = 0           ,
-    parameter EN_LFFC                  = 1           ,
+    parameter EN_LFFC                  = 0           ,
     parameter EN_LFFC_ON_CARD          = 0           ,
-    parameter EN_STATISTIC             = 1           ,
-    parameter EN_LFFFC_AXIF_IF         = 1           ,
+    parameter EN_STATISTIC             = 0           ,
+    parameter EN_LFFFC_AXIF_IF         = 0           ,
     parameter ACT_BLOCK_SIZE           = 128         ,
     parameter MAX_SEQUENCE_NUM         = 2000        ,
     parameter AXI_ADDR_WIDTH           = 32          ,//not used, FFC_TOP takes ADDR_WIDTH_AXI
@@ -63,7 +64,7 @@ module isp_color_top #(
     parameter FFC_PRNU_START_ADDR      = 32'h2000_0000,//DDR byte address of the pixel based PRNU table
     parameter FFC_STA_START_ADDR       = 32'h3000_0000,//DDR byte address of the pixel based statistic
     //EN_BAYER_NR
-    parameter EN_MEDF                  = 1           ,
+    parameter EN_MEDF                  = 0           ,
     parameter EN_GF                    = 0           ,
     parameter EN_BF                    = 0           ,
     parameter EN_SP                    = 0           ,
@@ -71,10 +72,10 @@ module isp_color_top #(
     //EN_BAYER_DG
     parameter BAYER_DG_DECIMAL_WIDTH   = 12          ,
     //EN_BAYER_ROI
-    parameter EN_BAYER_ROI_X           = 1           ,
+    parameter EN_BAYER_ROI_X           = 0           ,
     parameter EN_BAYER_ROI_Y           = 0           ,
     //EN_BAYER_BN_DCM
-    parameter EN_BN                    = 1           ,
+    parameter EN_BN                    = 0           ,
     parameter BIN_OR_DEC_MAX_MODE      = "4x4"       ,
     //EN_BAYER_WB
     parameter EN_BAYER_WB_STA          = 0           ,
@@ -101,7 +102,7 @@ module isp_color_top #(
     //global
     parameter SEQ_MAX_NUM              = 32          ,
     //test pattern and output
-    parameter EN_TEST_PATTERN          = 1           ,//1: test pattern can replace the ISP output
+    parameter EN_TEST_PATTERN          = 0           ,//1: test pattern can replace the ISP output
     parameter OUT_PIXEL_WIDTH          = 24           //bits per output pixel: RGB888 {R,G,B}, mono: R = G = B
 )
 (

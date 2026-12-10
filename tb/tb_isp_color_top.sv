@@ -421,6 +421,7 @@ module tb_isp_color_top #(
         .BIN_OR_DEC_MAX_MODE       (BIN_OR_DEC_MAX_MODE     ),
         .EN_BAYER_WB_STA           (EN_BAYER_WB_STA         ),
         .SEQ_MAX_NUM               (SEQ_MAX_NUM             ),
+        .EN_TEST_PATTERN           (1                       ),//test pattern frames of TSP_SEQ_*
         .OUT_PIXEL_WIDTH           (OUT_PIXEL_WIDTH      )
     ) u_isp_color_top (
         .i_pixel_clk               (pixel_clk            ),
