@@ -27,7 +27,10 @@ module tb_isp_color_top #(
     parameter IMG_FILE                 = "../pic/denoise/noise_mono.bmp",//input image, path from the scripts folder
     parameter PIXEL_AXIS_USER_WIDTH    = 4      ,//tuser of the source: 0:SOF 1:SOL 2:EOL 3:EOF
     parameter SRC_SEL                  = 0      ,//0: image pixels, 1: counter, pixel x in the line
-    parameter FRAME_NUM                = 5      ,//frames saved by every axis_img_save, output frames follow TSP_SEQ_*
+    parameter FRAME_NUM                = 5      ,//frames saved by every axis_img_save
+    parameter TSP_EN                   = 0      ,//1: test pattern on the output instead of the ISP, whole run
+    parameter TSP_FMT                  = 0      ,//by_dms_en 0: Mono8 1: RGB8
+    parameter TSP_RGB_TYPE             = 0      ,//by_rgb_type 0: RGB8 1: BGR8
     parameter CONT_FRAME               = 0      ,//frames before it: tvalid / tready continuous, from it on: random
     parameter LINE_GAP                 = 16     ,//unit: clocks between two lines
     parameter FRAME_GAP                = 64     ,//unit: clocks after the last line of a frame
@@ -185,16 +188,11 @@ module tb_isp_color_top #(
     logic [31:0]                                     lf_ffc_y_block_num_act;
 
     // test pattern, replaces the ISP output
-    logic                                            tsp_en            = 0  ;//1: test pattern out
+    logic                                            tsp_en            = TSP_EN;//1: test pattern out
     logic                                            tsp_trigger_mode  = 0  ;//1: trigger mode 0: continuous mode
     logic                                            tsp_trigger_pulse = 0  ;//rising edge: one frame in trigger mode
     logic [31:0]                                     tsp_line_blank    = 16 ;//unit: pixel clocks
     logic [31:0]                                     tsp_frame_blank   = 64 ;//unit: pixel clocks
-    // output frame k: bit k, changed at the SOF of frame k-1 (takes effect in the frame gap)
-    localparam int                                   TSP_SEQ_NUM       = 5  ;
-    localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_EN        = 5'b01110;//0: ISP 1: test pattern
-    localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_FMT       = 5'b01100;//by_dms_en 0: Mono8 1: RGB8
-    localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_RGB_TYPE  = 5'b01000;//by_rgb_type 0: RGB8 1: BGR8
 
     // case interface: the case module (../tb/tb_case/) reaches these by tb_isp_color_top.<name>
     string                                           tb_case_name      = TB_CASE;//case of this run, ASCII in the waveform
@@ -420,7 +418,7 @@ module tb_isp_color_top #(
         .BIN_OR_DEC_MAX_MODE       (BIN_OR_DEC_MAX_MODE     ),
         .EN_BAYER_WB_STA           (EN_BAYER_WB_STA         ),
         .SEQ_MAX_NUM               (SEQ_MAX_NUM             ),
-        .EN_TEST_PATTERN           (1                       ),//test pattern frames of TSP_SEQ_*
+        .EN_TEST_PATTERN           (1                       ),//test pattern out when TSP_EN = 1
         .OUT_PIXEL_WIDTH           (OUT_PIXEL_WIDTH      )
     ) u_isp_color_top (
         .i_pixel_clk               (pixel_clk            ),
@@ -830,6 +828,8 @@ module tb_isp_color_top #(
         REGISTER_WR(ISP_REGA_by_lut_en         , 1'b1  );
         REGISTER_WR(ISP_REGA_by_cbg_gain_en    , 1'b1  );
         REGISTER_WR(ISP_REGA_by_cbg_gain       , 8192  );
+        REGISTER_WR(ISP_REGA_by_dms_en         , TSP_FMT     );//test pattern format, fixed for the run
+        REGISTER_WR(ISP_REGA_by_rgb_type       , TSP_RGB_TYPE);
         if(TB_CASE != "") begin                                  //case registers
             -> case_cfg_start;
             wait(case_cfg_done);
@@ -848,28 +848,6 @@ module tb_isp_color_top #(
     //--------------------------------------------------------------------------
     always @ (posedge pixel_clk) begin
         dut_axis_tready <= (u_img_save.frames < CONT_FRAME) ? 1'b1 : 1'($urandom);
-    end
-
-    //--------------------------------------------------------------------------
-    // output source and format of every output frame, from TSP_SEQ_*
-    //--------------------------------------------------------------------------
-    initial begin
-        automatic int k = 0;
-        tsp_en          <= TSP_SEQ_EN [0];
-        while(!deploy_done) @ (posedge pixel_clk);
-        if(TSP_SEQ_FMT[0])
-            REGISTER_WR(ISP_REGA_by_dms_en, 1);
-        forever begin
-            @ (posedge pixel_clk);
-            if(dut_axis_tvalid & dut_axis_tready & dut_axis_tuser[`SOF] && k+1 < TSP_SEQ_NUM) begin
-                k++;
-                tsp_en          <= TSP_SEQ_EN [k];
-                if(TSP_SEQ_FMT[k] != TSP_SEQ_FMT[k-1])
-                    REGISTER_WR(ISP_REGA_by_dms_en, TSP_SEQ_FMT[k]);
-                if(TSP_SEQ_RGB_TYPE[k] != TSP_SEQ_RGB_TYPE[k-1])
-                    REGISTER_WR(ISP_REGA_by_rgb_type, TSP_SEQ_RGB_TYPE[k]);
-            end
-        end
     end
 
     //--------------------------------------------------------------------------

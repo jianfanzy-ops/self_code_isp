@@ -17,6 +17,8 @@
 //                                  unused AXI_ADDR_WIDTH / MEDF_MODE removed, PIXEL_CLK_FREQUENCE kept (not used)
 //2026/12/10           v1.5     :   median filter 3x3 / "+" mode from register ISP_REGA_by_medf_mode
 //2026/12/10           v1.6     :   i_tsp_pixelformat removed, test pattern is RGB8 when by_dms_en = 1, Mono8 otherwise
+//2026/12/10           v1.7     :   test pattern settings change only while the stream is stopped (ISP in reset):
+//                                  frame gap switching, test pattern restart and ISP SOF alignment removed
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -1392,14 +1394,10 @@ end */
 
 endgenerate 
 
-//test pattern: selected after the ISP, switches only between frames, output registered with i_m_axis_tready
+//test pattern: selected after the ISP, settings change only while the stream is stopped, output registered with i_m_axis_tready
   logic                                           tsp_sel         =0;//1: test pattern on the output
-  logic                                           tsp_fmt         =0;//0: Mono8 1: RGB8, by_dms_en taken between frames
-  logic                                           rgb_type        =0;//0: RGB8 1: BGR8, by_rgb_type taken between frames
-  logic                                           tsp_restart     =0;//restarts the test pattern when its format changes
-  logic                                           m_axis_in_frame =0;
-  logic                                           isp_pass        =0;//ISP output passes after its SOF
-  logic                                           isp_drop          ;
+  logic                                           tsp_fmt         =0;//0: Mono8 1: RGB8, from by_dms_en
+  logic                                           rgb_type        =0;//0: RGB8 1: BGR8, from by_rgb_type
   logic                                           tsp_rst_n         ;
   logic                                           tsp_tvalid        ;
   logic                                           tsp_tready        ;
@@ -1411,7 +1409,7 @@ endgenerate
   logic [PIXEL_TAP_NUM-1:0] [OUT_PIXEL_WIDTH-1:0] m_axis_tdata      ;
   logic [PIXEL_AXIS_USER_WIDTH-1:0]               m_axis_tuser      ;
 
-  assign tsp_rst_n  = i_pixel_rst_n & tsp_sel & ~tsp_restart;
+  assign tsp_rst_n  = i_pixel_rst_n & tsp_sel;
   assign tsp_tready = tsp_sel ? i_m_axis_tready : 1'b1;
 
 generate
@@ -1445,36 +1443,16 @@ end
 endgenerate
 
   always @ (posedge i_pixel_clk) begin
-         if(!i_pixel_rst_n)
-             m_axis_in_frame <= 1'b0;
-    else if(m_axis_tvalid & i_m_axis_tready & m_axis_tuser[`EOF])
-             m_axis_in_frame <= 1'b0;
-    else if(m_axis_tvalid & i_m_axis_tready & m_axis_tuser[`SOF])
-             m_axis_in_frame <= 1'b1;
-  end
-
-  always @ (posedge i_pixel_clk) begin
          if(!i_pixel_rst_n) begin
              tsp_sel     <= 1'b0;
              tsp_fmt     <= 1'b0;
              rgb_type    <= 1'b0;
-             tsp_restart <= 1'b0;
          end
-    else if(!m_axis_in_frame && !m_axis_tvalid) begin
+    else begin
              tsp_sel     <= i_tsp_en & (EN_TEST_PATTERN != 0);
              tsp_fmt     <= by_dms_en;
              rgb_type    <= by_rgb_type;
-             tsp_restart <= tsp_fmt != by_dms_en;//a frame it may have started uses the old format
          end
-    else
-             tsp_restart <= 1'b0;
-  end
-
-  always @ (posedge i_pixel_clk) begin
-         if(!i_pixel_rst_n || tsp_sel)
-             isp_pass <= 1'b0;
-    else if(by_lut_tvalid & by_lut_tready & by_lut_tuser[`SOF])
-             isp_pass <= 1'b1;
   end
 
   //mono (ISP output, test pattern Mono8): R = G = B; BGR8 swaps R and B of the RGB8 test pattern
@@ -1487,10 +1465,9 @@ endgenerate
       end
   end
 
-  assign isp_drop      = tsp_sel | (~isp_pass & ~by_lut_tuser[`SOF]);
-  assign by_lut_tready = isp_drop ? 1'b1 : i_m_axis_tready;
+  assign by_lut_tready = tsp_sel ? 1'b1 : i_m_axis_tready;//test pattern: ISP output drained
 
-  assign m_axis_tvalid = tsp_sel ? tsp_tvalid & ~tsp_restart : by_lut_tvalid & ~isp_drop;
+  assign m_axis_tvalid = tsp_sel ? tsp_tvalid : by_lut_tvalid;
   assign m_axis_tdata  = tsp_sel ? tsp_out_tdata : isp_tdata;
   assign m_axis_tuser  = tsp_sel ? {{(PIXEL_AXIS_USER_WIDTH-4){1'b0}},tsp_tuser} : by_lut_tuser;
 
