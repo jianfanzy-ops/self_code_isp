@@ -15,8 +15,6 @@
 #   - the testbench: ../tb/<TB_TOP>.sv, TB_TOP from local_paths.do; without it the
 #     only ../tb/*.sv is used
 #   - the generated list is written to compile_auto.f (look there when a file is missing)
-#   - a source that declares module glbl (../tb/tb_rtl/glbl.v, needed by the Xilinx
-#     unisims such as DSP48E2) is loaded as a second top beside the testbench
 #   - cases: TB_CASES (local_paths.do) lists the cases of ../tb/tb_case/ to run, each with
 #     its own vsim arguments; compiled once, then one simulation per case, a summary at
 #     the end; images of a case go to ../pic/out/<case>/. Without TB_CASES: one run, no case
@@ -181,14 +179,6 @@ foreach f $TB_FILES {
     lappend src_list $f
     lappend inc_list [file dirname $f]
 }
-# glbl of the Xilinx unisims: a second top when a source declares it
-set glbl_top {}
-foreach f $src_list {
-    if {[regexp -line {^\s*module\s+glbl\y} [read_file $f]]} {
-        set glbl_top work.glbl
-        puts "glbl found, loaded as a second top: $f"
-    }
-}
 # packages first
 set src_list [concat $pkg_list $src_list]
 foreach f $pkg_list { puts "package file, compiled first: $f" }
@@ -254,7 +244,7 @@ foreach d $lib_dirs {
 lappend vsim_cmd -voptargs=+acc -onfinish stop
 
 if {[llength $TB_CASES] == 0} {
-    eval [concat $vsim_cmd work.$TB_TOP $glbl_top]
+    eval [concat $vsim_cmd work.$TB_TOP]
     run -all
 } else {
     # one simulation per case, the result is read from the testbench variables
@@ -266,7 +256,7 @@ if {[llength $TB_CASES] == 0} {
         file mkdir $out
         puts "==== case $name: $args"
         quit -sim
-        if {[catch {eval [concat $vsim_cmd [list -GTB_CASE=$name +OUT_DIR=$out] $args work.$TB_TOP $glbl_top]} msg]} {
+        if {[catch {eval [concat $vsim_cmd [list -GTB_CASE=$name +OUT_DIR=$out] $args work.$TB_TOP]} msg]} {
             lappend summary [list $name "LOAD_FAIL"]
             continue
         }
