@@ -12,6 +12,8 @@
 //2024/4/15     v1.0     :     File Created                       zhouyang
 //2026/12/10    v1.1     :     tuser high bits pass; EOL / EOF also from the input EOL / EOF when the frame is
 //                             narrower / shorter than the ROI; an ROI EOL before the input EOL waits for it
+//2026/12/10    v1.2     :     the last ROI line end waits for the input EOF, a released beat takes the tuser
+//                             high bits (frame status) of the releasing input beat
 module roi #(
      parameter    PIXEL_WIDTH            = 10          ,
      parameter    PIXEL_TAP_NUM          = 1         ,  
@@ -55,8 +57,10 @@ module roi #(
   logic                                       in_eol        ;
   logic                                       in_eof        ;
   logic [PIXEL_AXIS_USER_WIDTH-1:0]           roi_tuser     ;
-  //ROI EOL before the input EOL: that beat waits for the input EOL, which tells if the frame ends there
+  logic [PIXEL_AXIS_USER_WIDTH-1:0]           rel_tuser     ;//held beat on release
+  //line end inside the ROI before the input EOL (input EOF on the last ROI line): that beat waits for it
   logic                                       hold_valid = 0;
+  logic                                       hold_last  = 0;//held beat ends the last ROI line
   logic [PIXEL_TAP_NUM-1:0] [PIXEL_WIDTH-1:0] hold_tdata = 0;
   logic [PIXEL_AXIS_USER_WIDTH-1:0]           hold_tuser = 0;
 
@@ -112,23 +116,31 @@ module roi #(
       roi_tuser[`EOF] = (roi_eol | in_eol) & (roi_last_line | in_eof);
   end
 
+  //released beat: line flags of the held beat, EOF and high bits (frame status) of the releasing input beat
+  always_comb begin
+      rel_tuser       = hold_tuser;
+      rel_tuser[`EOF] = in_eof;
+      for(int b=`EOF+1; b<PIXEL_AXIS_USER_WIDTH; b++)
+          rel_tuser[b] = r_s_axis_tuser[b];
+  end
+
   always @ (posedge i_pixel_clk) begin
          if(!i_pixel_rst_n) begin
              o_m_axis_tvalid <= 1'b0;
              hold_valid      <= 1'b0;
          end
     else if(i_m_axis_tready) begin
-             //held beat leaves at the input EOL (outside the ROI), EOF if the input frame ends there
-             if(hold_valid & r_s_axis_tvalid & in_eol) begin
+             //held beat leaves at the input EOL (input EOF for the last ROI line), outside the ROI
+             if(hold_valid & r_s_axis_tvalid & (hold_last ? in_eof : in_eol)) begin
                  o_m_axis_tvalid      <= 1'b1;
                  o_m_axis_tdata       <= hold_tdata;
-                 o_m_axis_tuser       <= hold_tuser;
-                 o_m_axis_tuser[`EOF] <= in_eof;
+                 o_m_axis_tuser       <= rel_tuser;
                  hold_valid           <= 1'b0;
              end
-        else if(r_s_axis_tvalid & in_roi & roi_eol & ~in_eol & ~roi_last_line) begin
+        else if(r_s_axis_tvalid & in_roi & (roi_eol | in_eol) & ~(roi_last_line ? in_eof : in_eol)) begin
                  o_m_axis_tvalid      <= 1'b0;
                  hold_valid           <= 1'b1;
+                 hold_last            <= roi_last_line;
                  hold_tdata           <= r_s_axis_tdata;
                  hold_tuser           <= roi_tuser;
              end

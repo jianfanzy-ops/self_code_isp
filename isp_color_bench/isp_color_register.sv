@@ -1,5 +1,6 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_0009;//roi修复：tuser高位透传；输入比ROI窄或矮时用输入的行尾/帧尾结束行和帧
+  parameter ISP_VERSION_NUMBER = 32'h0000_000A;//roi：ROI最后一行的行尾拍等到输入帧尾再发，释放拍的tuser高位（帧状态）取释放时的输入拍
+//0x0000_0009：roi修复：tuser高位透传；输入比ROI窄或矮时用输入的行尾/帧尾结束行和帧
 //0x0000_0008：测试图设置只在停流（ISP复位）时改变：去掉帧间切换、测试图格式变化重启、切回ISP的帧头对齐(isp_pass)
 //0x0000_0007：删除顶层输入i_tsp_pixelformat，测试图格式由by_dms_en决定（1: RGB8，0: Mono8）
 //0x0000_0006：顶层恢复参数PIXEL_CLK_FREQUENCE（目前未使用）
