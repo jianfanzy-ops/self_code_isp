@@ -12,12 +12,34 @@ examples (up, left, center, right, down) -> old+ / new+ / 5-point median
 == 2. edge padding, flat image 128 + noise (sigma 10), 64x48, 30 frames ==
 mean (output - input) per zone, negative = darker
 mode / padding                  interior  top/bottom row  left/right col          corner
-3x3 / rtl pad                       0.00           -1.83           -2.12           -3.85
+3x3 / rtlpad                        0.00           -1.83           -2.12           -3.85
 3x3 / mirror                        0.00            0.27           -0.26           -0.55
-new+ / rtl pad                     -0.00           -2.84           -3.02           -5.36
+new+ / rtlpad                      -0.00           -2.84           -3.02           -5.36
 new+ / mirror                      -0.00            0.13           -0.07            0.37
+edge_bias_*.bmp: 128 = no change, 1 grey level of bias drawn as 10 levels, darker = output darker
 
 == 3. 1-pixel lines: background 50, horizontal line row 10 = 200, vertical line col 20 = 200, 32x32 ==
 3x3   horizontal line kept: False  vertical line kept: False
 old+  horizontal line kept: False  vertical line kept: True
 new+  horizontal line kept: True   vertical line kept: True
+
+== 4. demo image 128x96: gradient, 1-pixel horizontal / vertical / diagonal lines, 2-pixel bar, 3% salt-and-pepper, RTL padding ==
+
+BMP files in B:\fpga\work_space_claude\isp_bench_area_project\python\out
+   demo_3x3.bmp
+   demo_cross_new.bmp
+   demo_cross_old.bmp
+   demo_input.bmp
+   edge_3x3_mirror.bmp
+   edge_3x3_rtlpad.bmp
+   edge_bias_3x3_mirror.bmp
+   edge_bias_3x3_rtlpad.bmp
+   edge_bias_cross_new_mirror.bmp
+   edge_bias_cross_new_rtlpad.bmp
+   edge_cross_new_mirror.bmp
+   edge_cross_new_rtlpad.bmp
+   edge_input.bmp
+   lines_3x3.bmp
+   lines_cross_new.bmp
+   lines_cross_old.bmp
+   lines_input.bmp
