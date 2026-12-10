@@ -10,6 +10,7 @@
 
 //-------------------- Modification History -----------------------------------
 //2024/4/15     v1.0     :     File Created,only support mono          zhouyang
+//2026/12/10    v1.1     :     tuser high bits pass (were 0): SOF / EOF beats from the input SOF / EOF beats
 module binning_decimation#(
      parameter    PIXEL_WIDTH            = 10,
      parameter    PIXEL_TAP_NUM          = 8,  
@@ -56,6 +57,9 @@ module binning_decimation#(
   
   logic [RAM_RD_LATENCY-1:0]                                     r_s_axis_tvalid = 0;
   logic [RAM_RD_LATENCY-1:0][PIXEL_AXIS_USER_WIDTH-1:0]          r_s_axis_tuser  = 0;
+  logic [PIXEL_AXIS_USER_WIDTH-1:0]                              hi_cur          = 0;//tuser of the latest input beat
+  logic [PIXEL_AXIS_USER_WIDTH-1:0]                              hi_sof          = 0;//tuser of the input SOF beat
+  logic [PIXEL_AXIS_USER_WIDTH-1:0]                              hi_eof          = 0;//tuser of the input EOF beat
   logic [RAM_RD_LATENCY-1:0][PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0] r_s_axis_tdata  = 0;
 
   logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0] m_axis_tdata =0;//reverse tap 
@@ -270,6 +274,15 @@ endgenerate
 			o_cnt_y <= o_cnt_y + 1'b1;	 
     end	
 	
+  //tuser high bits (ISP flags, frame status): SOF beat from the input SOF beat, EOF beat from the input EOF beat,
+  //other beats from the latest input beat
+  always @ (posedge i_pixel_clk)
+         if(i_m_axis_tready & line_data_valid) begin
+             hi_cur <= r_s_axis_tuser[RAM_RD_LATENCY-1];
+             if(r_s_axis_tuser[RAM_RD_LATENCY-1][`SOF]) hi_sof <= r_s_axis_tuser[RAM_RD_LATENCY-1];
+             if(r_s_axis_tuser[RAM_RD_LATENCY-1][`EOF]) hi_eof <= r_s_axis_tuser[RAM_RD_LATENCY-1];
+         end
+
   always @ (posedge i_pixel_clk)         
          if(i_m_axis_tready)
 		    begin 
@@ -278,6 +291,10 @@ endgenerate
              o_m_axis_tuser[`SOF] <= o_cnt_y == 0 && o_cnt_x == 0;
              o_m_axis_tuser[`EOF] <= o_cnt_y == (y_height >> bin_or_dec_mode) - 1'b1 
 			                      && o_cnt_x == ((x_width >> bin_or_dec_mode) - PIXEL_TAP_NUM) && m_axis_tvalid;
+             for(int b=`EOF+1;b<PIXEL_AXIS_USER_WIDTH;b++)
+                 o_m_axis_tuser[b] <= (o_cnt_y == 0 && o_cnt_x == 0) ? hi_sof[b] :
+                                      (o_cnt_y == (y_height >> bin_or_dec_mode) - 1'b1 &&
+                                       o_cnt_x == ((x_width >> bin_or_dec_mode) - PIXEL_TAP_NUM)) ? hi_eof[b] : hi_cur[b];
             end 
 
 generate if(1) begin

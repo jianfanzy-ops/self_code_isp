@@ -10,6 +10,7 @@
 
 //-------------------- Modification History -----------------------------------
 //2024/6/12             v1.0     :   File Created                       zhouyang
+//2026/12/10            v1.1     :     tvalid / tuser delay line widths 1 + PIXEL_AXIS_USER_WIDTH (were 5: tvalid lost when tuser > 4 bits)
 
 module column_based_prnu #(
      parameter    DEVICE_VENDOR          = "Anlu"	,
@@ -296,7 +297,7 @@ u_s_axis_data
 
 
 syncroniser_isp #(
-    .WIDTH         (5),
+    .WIDTH         (1+PIXEL_AXIS_USER_WIDTH),
 	.SYNC_LATENCY  (2+RAM_RD_LATENCY)
 )
 u_m_axis0
@@ -332,7 +333,7 @@ endgenerate
 
 
 syncroniser_isp #(
-    .WIDTH         (5        ),
+    .WIDTH         (1+PIXEL_AXIS_USER_WIDTH        ),
 	.SYNC_LATENCY  (LATENCY-1)
 )
 u_m_axis1

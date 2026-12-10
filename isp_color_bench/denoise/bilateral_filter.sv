@@ -23,6 +23,7 @@
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 //  Wp = Gr0 * Gs0 + Gr1 * Gs1 +...+ Gr8 * Gs8
 //  OUT = (Gr0*Gs0*Iq0 + Gr1*Gs1*Iq1 +...+ Gr8*Gs8*Iq8)/Wp
+//2026/12/10            v3.1     :     tvalid / tuser delay line width 1 + PIXEL_AXIS_USER_WIDTH (was 5: tvalid lost when tuser > 4 bits)
 
 module bilateral_filter#(
      parameter DEVICE_VENDOR         = "Anlu",
@@ -452,7 +453,7 @@ endgenerate
 
 
 syncroniser_isp #(
-     .WIDTH        (5                                             ),
+     .WIDTH        (1+PIXEL_AXIS_USER_WIDTH                                             ),
 	 .SYNC_LATENCY (3+RAM_RD_LATENCY + MULT_LATENCY + 3 + LATENCY )
 )
 u_tuser_and_tvalid

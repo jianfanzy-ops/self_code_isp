@@ -929,16 +929,16 @@ module tb_isp_color_top #(
             u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.PFFC_MODULE.u_pixel_based_FFC.u_pixel_based_prnu.i_m_axis_tready,
             u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.PFFC_MODULE.u_pixel_based_FFC.u_pixel_based_prnu.o_m_axis_tdata,
             u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.PFFC_MODULE.u_pixel_based_FFC.u_pixel_based_prnu.o_m_axis_tuser)
-        `TB_SAVE_STAGE(EN_BAYER_FFC & EN_CFFC, cffc_dsnu,
-            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CEN_BAYER_FFC.u_column_based_FFC.u_column_based_dsnu.o_m_axis_tvalid,
-            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CEN_BAYER_FFC.u_column_based_FFC.u_column_based_dsnu.i_m_axis_tready,
-            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CEN_BAYER_FFC.u_column_based_FFC.u_column_based_dsnu.o_m_axis_tdata,
-            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CEN_BAYER_FFC.u_column_based_FFC.u_column_based_dsnu.o_m_axis_tuser)
-        `TB_SAVE_STAGE(EN_BAYER_FFC & EN_CFFC, cffc_prnu,
-            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CEN_BAYER_FFC.u_column_based_FFC.u_column_based_prnu.o_m_axis_tvalid,
-            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CEN_BAYER_FFC.u_column_based_FFC.u_column_based_prnu.i_m_axis_tready,
-            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CEN_BAYER_FFC.u_column_based_FFC.u_column_based_prnu.o_m_axis_tdata,
-            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CEN_BAYER_FFC.u_column_based_FFC.u_column_based_prnu.o_m_axis_tuser)
+        `TB_SAVE_STAGE(EN_BAYER_FFC & EN_CFFC & (EN_PFFC == 0), cffc_dsnu,
+            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CFFC_MODULE.u_column_based_FFC.u_column_based_dsnu.o_m_axis_tvalid,
+            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CFFC_MODULE.u_column_based_FFC.u_column_based_dsnu.i_m_axis_tready,
+            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CFFC_MODULE.u_column_based_FFC.u_column_based_dsnu.o_m_axis_tdata,
+            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CFFC_MODULE.u_column_based_FFC.u_column_based_dsnu.o_m_axis_tuser)
+        `TB_SAVE_STAGE(EN_BAYER_FFC & EN_CFFC & (EN_PFFC == 0), cffc_prnu,
+            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CFFC_MODULE.u_column_based_FFC.u_column_based_prnu.o_m_axis_tvalid,
+            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CFFC_MODULE.u_column_based_FFC.u_column_based_prnu.i_m_axis_tready,
+            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CFFC_MODULE.u_column_based_FFC.u_column_based_prnu.o_m_axis_tdata,
+            u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.CFFC_MODULE.u_column_based_FFC.u_column_based_prnu.o_m_axis_tuser)
         `TB_SAVE_STAGE(EN_BAYER_FFC & EN_LFFC, lffc,
             u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.LF_MODULE.u_low_frequency_FFC.o_m_axis_tvalid,
             u_isp_color_top.MD_BAYER_FFC.u_FFC_TOP.LF_MODULE.u_low_frequency_FFC.i_m_axis_tready,

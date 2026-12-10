@@ -10,6 +10,7 @@
 
 //-------------------- Modification History -----------------------------------
 //2026/3/20            v1.0     :     File Created                     zhouyang  
+//2026/12/10           v1.1     :     tuser high bits of the output line ends from the input line ends (EOF beat: input EOF beat)
 
 module reverse_x#(
      parameter    PIXEL_WIDTH            = 10	,
@@ -56,6 +57,13 @@ module reverse_x#(
   logic [PIXEL_AXIS_USER_WIDTH-1:0]          m1_axis_tuser 	 ;
   
   logic	reverse_x_en;
+  //tuser high bits of the line ends: output SOL / EOL beats take those of the input SOL / EOL beats (frame status at EOF),
+  //kept per line parity because the next line is written while this one is read
+  logic [1:0][PIXEL_AXIS_USER_WIDTH-1:0]     sol_tuser    = 0;
+  logic [1:0][PIXEL_AXIS_USER_WIDTH-1:0]     eol_tuser    = 0;
+  logic [PIXEL_AXIS_USER_WIDTH-1:0]          sol_tuser_wr = 0;//input SOL beat of the line being written
+  logic                                      rd_par       = 0;//line parity of the read address
+  logic                                      m_par        = 0;//line parity of m_axis
    
   assign o_s_axis_tready = i_m_axis_tready;
  
@@ -150,10 +158,30 @@ module reverse_x#(
 		     m1_axis_tuser[`EOL] <= m_axis_tuser[`SOL] && m_axis_tvalid;
 			 m1_axis_tuser[`EOF] <= s_cnt_y == i_y_height && m_axis_tuser[`SOL]&& m_axis_tvalid;
 			 m1_axis_tuser[`SOF] <= s_cnt_y == 1		  && m_axis_tuser[`EOL]&& m_axis_tvalid;	 
-			 m1_axis_tuser[PIXEL_AXIS_USER_WIDTH-1:`EOF+1] <= m_axis_tuser[PIXEL_AXIS_USER_WIDTH-1:`EOF+1];
+			 for(int b=`EOF+1;b<PIXEL_AXIS_USER_WIDTH;b++)
+			     m1_axis_tuser[b] <= m_axis_tuser[`EOL] ? sol_tuser[m_par][b] :
+			                         m_axis_tuser[`SOL] ? eol_tuser[m_par][b] : m_axis_tuser[b];
 		end 	 
      end
   end 
+
+  always @ (posedge i_pixel_clk)
+         if(o_s_axis_tready & r_s_axis_tvalid) begin
+             if(r_s_axis_tuser[`SOL])
+                 sol_tuser_wr <= r_s_axis_tuser;
+             if(r_s_axis_tuser[`EOL]) begin
+                 sol_tuser[s_cnt_y[0]] <= r_s_axis_tuser[`SOL] ? r_s_axis_tuser : sol_tuser_wr;
+                 eol_tuser[s_cnt_y[0]] <= r_s_axis_tuser;
+             end
+         end
+
+  //the line read starts at its input EOL, m_axis is one clock after the read address
+  always @ (posedge i_pixel_clk)
+         if(i_m_axis_tready) begin
+             if(r_s_axis_tuser[`EOL] & r_s_axis_tvalid)
+                 rd_par <= s_cnt_y[0];
+             m_par <= rd_par;
+         end
 
 //frame gap change en
 frame_gap_toggle #(
