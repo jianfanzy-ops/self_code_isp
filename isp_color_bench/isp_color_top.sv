@@ -16,6 +16,7 @@
 //2026/12/10           v1.4     :   every switch defaults to 0, instance template isp_color_top_inst_template.svh,
 //                                  unused AXI_ADDR_WIDTH / MEDF_MODE removed, PIXEL_CLK_FREQUENCE kept (not used)
 //2026/12/10           v1.5     :   median filter 3x3 / "+" mode from register ISP_REGA_by_medf_mode
+//2026/12/10           v1.6     :   i_tsp_pixelformat removed, test pattern is RGB8 when by_dms_en = 1, Mono8 otherwise
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -122,7 +123,6 @@ module isp_color_top #(
     input  logic                                           i_tsp_en                     ,//1: test pattern out, ISP output dropped
     input  logic                                           i_tsp_trigger_mode           ,//1: trigger mode 0: continuous mode
     input  logic                                           i_tsp_trigger_pulse          ,//rising edge outputs one frame in trigger mode
-    input  logic                                           i_tsp_pixelformat            ,//0: Mono8 1: RGB8, taken between frames
     input  logic [31:0]                                    i_tsp_x_width                ,
     input  logic [31:0]                                    i_tsp_y_height               ,
     input  logic [31:0]                                    i_tsp_line_blank             ,//unit: i_pixel_clk
@@ -493,7 +493,7 @@ module isp_color_top #(
   logic                                       by_lut_rd_valid     ;
 
   //EN_RGB_DMS 
-  logic                                       	   by_dms_en   =0;//0:disable 1:enable
+  logic                                       	   by_dms_en   =0;//0:disable 1:enable, also test pattern format 0: Mono8 1: RGB8
   logic                                       	   by_rgb_type =0;//0:RGB8 1:BGR8
   logic                                       	   rgb_dms_tready;
   logic                                            rgb_dms_tvalid;
@@ -1394,7 +1394,7 @@ endgenerate
 
 //test pattern: selected after the ISP, switches only between frames, output registered with i_m_axis_tready
   logic                                           tsp_sel         =0;//1: test pattern on the output
-  logic                                           tsp_fmt         =0;//0: Mono8 1: RGB8, i_tsp_pixelformat taken between frames
+  logic                                           tsp_fmt         =0;//0: Mono8 1: RGB8, by_dms_en taken between frames
   logic                                           rgb_type        =0;//0: RGB8 1: BGR8, by_rgb_type taken between frames
   logic                                           tsp_restart     =0;//restarts the test pattern when its format changes
   logic                                           m_axis_in_frame =0;
@@ -1462,9 +1462,9 @@ endgenerate
          end
     else if(!m_axis_in_frame && !m_axis_tvalid) begin
              tsp_sel     <= i_tsp_en & (EN_TEST_PATTERN != 0);
-             tsp_fmt     <= i_tsp_pixelformat;
+             tsp_fmt     <= by_dms_en;
              rgb_type    <= by_rgb_type;
-             tsp_restart <= tsp_fmt != i_tsp_pixelformat;//a frame it may have started uses the old format
+             tsp_restart <= tsp_fmt != by_dms_en;//a frame it may have started uses the old format
          end
     else
              tsp_restart <= 1'b0;

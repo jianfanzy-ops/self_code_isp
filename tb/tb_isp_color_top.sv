@@ -190,11 +190,10 @@ module tb_isp_color_top #(
     logic                                            tsp_trigger_pulse = 0  ;//rising edge: one frame in trigger mode
     logic [31:0]                                     tsp_line_blank    = 16 ;//unit: pixel clocks
     logic [31:0]                                     tsp_frame_blank   = 64 ;//unit: pixel clocks
-    logic                                            tsp_pixelformat   = 0  ;//0: Mono8 1: RGB8
     // output frame k: bit k, changed at the SOF of frame k-1 (takes effect in the frame gap)
     localparam int                                   TSP_SEQ_NUM       = 5  ;
     localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_EN        = 5'b01110;//0: ISP 1: test pattern
-    localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_FMT       = 5'b01100;//0: Mono8 1: RGB8
+    localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_FMT       = 5'b01100;//by_dms_en 0: Mono8 1: RGB8
     localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_RGB_TYPE  = 5'b01000;//by_rgb_type 0: RGB8 1: BGR8
 
     // case interface: the case module (../tb/tb_case/) reaches these by tb_isp_color_top.<name>
@@ -440,7 +439,6 @@ module tb_isp_color_top #(
         .i_tsp_en                  (tsp_en               ),
         .i_tsp_trigger_mode        (tsp_trigger_mode     ),
         .i_tsp_trigger_pulse       (tsp_trigger_pulse    ),
-        .i_tsp_pixelformat         (tsp_pixelformat      ),
         .i_tsp_x_width             (img_width            ),
         .i_tsp_y_height            (img_height           ),
         .i_tsp_line_blank          (tsp_line_blank       ),
@@ -858,14 +856,16 @@ module tb_isp_color_top #(
     initial begin
         automatic int k = 0;
         tsp_en          <= TSP_SEQ_EN [0];
-        tsp_pixelformat <= TSP_SEQ_FMT[0];
         while(!deploy_done) @ (posedge pixel_clk);
+        if(TSP_SEQ_FMT[0])
+            REGISTER_WR(ISP_REGA_by_dms_en, 1);
         forever begin
             @ (posedge pixel_clk);
             if(dut_axis_tvalid & dut_axis_tready & dut_axis_tuser[`SOF] && k+1 < TSP_SEQ_NUM) begin
                 k++;
                 tsp_en          <= TSP_SEQ_EN [k];
-                tsp_pixelformat <= TSP_SEQ_FMT[k];
+                if(TSP_SEQ_FMT[k] != TSP_SEQ_FMT[k-1])
+                    REGISTER_WR(ISP_REGA_by_dms_en, TSP_SEQ_FMT[k]);
                 if(TSP_SEQ_RGB_TYPE[k] != TSP_SEQ_RGB_TYPE[k-1])
                     REGISTER_WR(ISP_REGA_by_rgb_type, TSP_SEQ_RGB_TYPE[k]);
             end

@@ -107,7 +107,6 @@ isp_color_top #(
     .i_tsp_en                     (i_tsp_en                                ),//1: test pattern out, ISP output dropped
     .i_tsp_trigger_mode           (i_tsp_trigger_mode                      ),//1: trigger mode 0: continuous mode
     .i_tsp_trigger_pulse          (i_tsp_trigger_pulse                     ),//rising edge outputs one frame in trigger mode
-    .i_tsp_pixelformat            (i_tsp_pixelformat                       ),//0: Mono8 1: RGB8, taken between frames
     .i_tsp_x_width                (i_tsp_x_width                           ),
     .i_tsp_y_height               (i_tsp_y_height                          ),
     .i_tsp_line_blank             (i_tsp_line_blank                        ),//unit: i_pixel_clk
