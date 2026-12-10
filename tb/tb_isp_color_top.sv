@@ -10,8 +10,8 @@
 //                               Frames 0 .. CONT_FRAME-1: tvalid and tready continuous, later frames: both random.
 //                               Pixel width and pixels per beat are the parameters CHANNEL_WIDTH and
 //                               PIXEL_TAP_NUM, the stages are the EN_* parameters.
-//                               EN_BAYER_DG=1: gain sequence case, DG_SEQ_* groups, every pixel of dig_gain
-//                               is checked, run with -GEN_BAYER_DG=1 -GFRAME_NUM=10 to pass the restart frame.
+//                               TB_CASE chooses one case of ../tb/tb_case/ (tb_case_<name>.sv), "" runs no case;
+//                               tb_run.do runs the cases listed in TB_CASES one after the other.
 //                               All paths are relative to the scripts folder (../pic = <project>/pic).
 // Creat Date            :       2026/11/27
 // Module Name           :       tb_isp_color_top
@@ -23,6 +23,7 @@
 //2026/11/27           v1.0     :     File Created, from tb_img_sim
 
 module tb_isp_color_top #(
+    parameter string TB_CASE           = ""     ,//case of ../tb/tb_case/, "": no case
     parameter IMG_FILE                 = "../pic/denoise/noise_mono.bmp",//input image, path from the scripts folder
     parameter PIXEL_AXIS_USER_WIDTH    = 4      ,//tuser of the source: 0:SOF 1:SOL 2:EOL 3:EOF
     parameter SRC_SEL                  = 0      ,//0: image pixels, 1: counter, pixel x in the line
@@ -191,17 +192,17 @@ module tb_isp_color_top #(
     localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_FMT       = 5'b01100;//0: Mono8 1: RGB8
     localparam bit [TSP_SEQ_NUM-1:0]                 TSP_SEQ_RGB_TYPE  = 5'b01000;//by_rgb_type 0: RGB8 1: BGR8
 
-    // EN_BAYER_DG gain sequence: group g lasts DG_SEQ_FRAME[g] input frames, groups repeat in order,
-    // the frame with the first frame flag restarts at group 0
-    localparam int                                   DG_SEQ_NUM        = 3  ;
-    localparam int                                   DG_SEQ_GAIN  [DG_SEQ_NUM] = '{4096, 8192, 2048};//x1, x2, x0.5, 12 decimal bits
-    localparam int                                   DG_SEQ_FRAME [DG_SEQ_NUM] = '{2, 1, 3};         //unit: frames, >= 1
-    localparam int                                   DG_RESYNC_FRAME   = 7  ;//input frame that carries the first frame flag again
+    // case interface: the case module (../tb/tb_case/) reaches these by tb_isp_color_top.<name>
+    string                                           tb_case_name      = TB_CASE;//case of this run, ASCII in the waveform
+    event                                            case_cfg_start         ;//TB -> case: common registers written, write the case registers
+    bit                                              case_cfg_done     = 0  ;//case -> TB: case registers written
+    bit                                              case_checked      = 0  ;//case: its check runs
+    int                                              case_err          = 0  ;//case: errors found
+    longint                                          case_beats        = 0  ;//case: beats checked
+    int                                              case_frames       = 0  ;//case: frames checked
+    bit                                              case_pass         = 0  ;//set at the end: the case passed
     logic                                            first_frame_flag  = 0  ;//falling edge: the next input frame is the first frame
-    logic [7:0]                                      seq_num           = 1  ;//gain groups in the sequence
-    int                                              dg_err            = 0  ;//dig_gain pixels that differ from the expected value
-    int                                              dg_beats          = 0  ;//dig_gain output beats checked
-    int                                              dg_frames         = 0  ;//dig_gain output frames checked
+    logic [7:0]                                      seq_num           = 1  ;//groups of the per-frame sequences
 
     // register access
     logic                                            wr_en           = 0  ;
@@ -768,7 +769,7 @@ module tb_isp_color_top #(
             REGISTER_WR(ISP_REGA_by_dpc_dyn_threshold, 35);
         if(EN_BAYER_WB) begin
             REGISTER_WR(ISP_REGA_by_wb_transform_en               , 0   );
-            for(int g=0;g<DG_SEQ_NUM;g++) begin
+            for(int g=0;g<SEQ_MAX_NUM;g++) begin
                 REGISTER_WR(ISP_REGA_by_wb_balance_ratio_r+g*'h10 , 4096);
                 REGISTER_WR(ISP_REGA_by_wb_balance_ratio_g+g*'h10 , 4096);
                 REGISTER_WR(ISP_REGA_by_wb_balance_ratio_b+g*'h10 , 4096);
@@ -804,14 +805,10 @@ module tb_isp_color_top #(
             REGISTER_WR(ISP_REGA_by_lut_LUT_START_ADDR+(i*4), lut_value_10[i+1]*(2**16)+lut_value_10[i]);
         REGISTER_WR(ISP_REGA_by_lut_LUT_START_ADDR+(4*1024-4), lut_value_10[1023]*(2**16)+lut_value_10[1023]);
         REGISTER_RD(ISP_REGA_by_lut_LUT_START_ADDR+(200*4));
-        if(EN_BAYER_DG) begin
-            seq_num <= DG_SEQ_NUM;
-            for(int g=0;g<DG_SEQ_NUM;g++) begin
-                REGISTER_WR(ISP_REGA_by_dig_coe0           +g*4, DG_SEQ_GAIN [g]);
-                REGISTER_WR(ISP_REGA_by_seq_frame_num_coe0 +g*4, DG_SEQ_FRAME[g]);
-            end
-            REGISTER_RD(ISP_REGA_by_seq_frame_num_coe0+4);
-        end
+        REGISTER_WR(ISP_REGA_by_dig_coe0       , 4096  );
+        REGISTER_WR(ISP_REGA_by_dig_coe1       , 8192  );
+        REGISTER_WR(ISP_REGA_by_dig_coe2       , 2048  );
+        REGISTER_WR(ISP_REGA_by_dig_coe3       , 4096  );
         REGISTER_WR(ISP_REGA_by_dig_en         , 1     );
         REGISTER_WR(ISP_REGA_by_reverse_x_en   , 1     );
         REGISTER_WR(ISP_REGA_by_gamma_en       , 1     );
@@ -826,6 +823,10 @@ module tb_isp_color_top #(
         REGISTER_WR(ISP_REGA_by_lut_en         , 1'b1  );
         REGISTER_WR(ISP_REGA_by_cbg_gain_en    , 1'b1  );
         REGISTER_WR(ISP_REGA_by_cbg_gain       , 8192  );
+        if(TB_CASE != "") begin                                  //case registers
+            -> case_cfg_start;
+            wait(case_cfg_done);
+        end
         repeat(100) @ (posedge pixel_clk);
         deploy_done <= 1'b1;
         REGISTER_RD(ISP_REGA_by_lut_en);
@@ -863,105 +864,15 @@ module tb_isp_color_top #(
     end
 
     //--------------------------------------------------------------------------
-    // EN_BAYER_DG: first frame flag before input frame 0 and before input frame DG_RESYNC_FRAME
+    // case chosen by TB_CASE, one file per case in ../tb/tb_case/; a new case adds one line here
     //--------------------------------------------------------------------------
-    initial begin
-        automatic int f = 0;                                    //input frames done
-        if(EN_BAYER_DG) begin
-            wait(deploy_done);
-            @ (posedge pixel_clk);
-            first_frame_flag <= 1'b1;
-            repeat(2) @ (posedge pixel_clk);
-            first_frame_flag <= 1'b0;
-            while(f < DG_RESYNC_FRAME) begin
-                @ (posedge pixel_clk);
-                if(src_axis_tvalid & src_axis_tready & src_axis_tuser[`EOF])
-                    f++;
-            end
-            first_frame_flag <= 1'b1;                          //in the frame gap, before the SOF of frame DG_RESYNC_FRAME
-            repeat(2) @ (posedge pixel_clk);
-            first_frame_flag <= 1'b0;
+    generate
+        if(TB_CASE == "DG_SEQ") begin : GEN_CASE
+            tb_case_dg_seq #(.PIXEL_WIDTH(PIXEL_WIDTH), .PIXEL_TAP_NUM(PIXEL_TAP_NUM), .DUT_USER_WIDTH(DUT_USER_WIDTH), .EN_BAYER_DG(EN_BAYER_DG)) u_case ();
         end
-    end
-
-    //--------------------------------------------------------------------------
-    // EN_BAYER_DG: expected value of every dig_gain input beat, compared with the dig_gain output
-    //--------------------------------------------------------------------------
-    //gain group of input frame f, from the sequence settings only
-    function automatic int dg_group_of(input int f);
-        int n;
-        int round;
-        int g;
-        n     = (f >= DG_RESYNC_FRAME) ? f - DG_RESYNC_FRAME : f;
-        round = 0;
-        for(int i=0;i<DG_SEQ_NUM;i++) round += DG_SEQ_FRAME[i];
-        n     = n % round;
-        g     = 0;
-        while(n >= DG_SEQ_FRAME[g]) begin
-            n -= DG_SEQ_FRAME[g];
-            g++;
+        else if(TB_CASE != "") begin : GEN_CASE
+            initial $fatal(1, "unknown TB_CASE \"%s\", cases: DG_SEQ", TB_CASE);
         end
-        return g;
-    endfunction
-
-    generate if(EN_BAYER_DG) begin : GEN_DG_CHECK
-        logic                                        dg_in_hs     ;
-        logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]   dg_in_tdata  ;
-        logic [DUT_USER_WIDTH-1:0]                   dg_in_tuser  ;
-        logic                                        dg_out_hs    ;
-        logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]   dg_out_tdata ;
-        logic [DUT_USER_WIDTH-1:0]                   dg_out_tuser ;
-        logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]   dg_exp_q [$] ;//expected beats, in order
-        int                                          dg_in_frame  = -1;//input frame of the last input beat
-        int                                          dg_out_frame = -1;//output frame of the last output beat
-
-        assign dg_in_hs     = u_isp_color_top.MD_BAYER_DG.u_dig_gain.i_s_axis_tvalid & u_isp_color_top.MD_BAYER_DG.u_dig_gain.o_s_axis_tready;
-        assign dg_in_tdata  = u_isp_color_top.MD_BAYER_DG.u_dig_gain.i_s_axis_tdata ;
-        assign dg_in_tuser  = u_isp_color_top.MD_BAYER_DG.u_dig_gain.i_s_axis_tuser ;
-        assign dg_out_hs    = u_isp_color_top.MD_BAYER_DG.u_dig_gain.o_m_axis_tvalid & u_isp_color_top.MD_BAYER_DG.u_dig_gain.i_m_axis_tready;
-        assign dg_out_tdata = u_isp_color_top.MD_BAYER_DG.u_dig_gain.o_m_axis_tdata ;
-        assign dg_out_tuser = u_isp_color_top.MD_BAYER_DG.u_dig_gain.o_m_axis_tuser ;
-
-        //expected = min(pixel * gain >> 12, pixel max)
-        always @ (posedge pixel_clk) begin
-            if(dg_in_hs) begin
-                logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0] exp;
-                longint                                    pix;
-                if(dg_in_tuser[`SOF])
-                    dg_in_frame = dg_in_frame + 1;
-                for(int i=0;i<PIXEL_TAP_NUM;i++) begin
-                    pix    = (longint'(dg_in_tdata[i]) * DG_SEQ_GAIN[dg_group_of(dg_in_frame)]) >> 12;
-                    exp[i] = (pix > 2**PIXEL_WIDTH-1) ? {PIXEL_WIDTH{1'b1}} : pix[PIXEL_WIDTH-1:0];
-                end
-                dg_exp_q.push_back(exp);
-            end
-        end
-
-        always @ (posedge pixel_clk) begin
-            if(dg_out_hs) begin
-                logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0] exp;
-                if(dg_out_tuser[`SOF]) begin
-                    dg_out_frame = dg_out_frame + 1;
-                    dg_frames    = dg_out_frame + 1;
-                    $display("[DG] output frame %0d: gain group %0d, gain %0d", dg_out_frame, dg_group_of(dg_out_frame), DG_SEQ_GAIN[dg_group_of(dg_out_frame)]);
-                end
-                if(dg_exp_q.size() == 0) begin
-                    dg_err++;
-                    $display("[DG] ERROR: output beat without an input beat, frame %0d", dg_out_frame);
-                end
-                else begin
-                    exp = dg_exp_q.pop_front();
-                    if(dg_out_tdata !== exp) begin
-                        dg_err++;
-                        if(dg_err <= 10)
-                            $display("[DG] ERROR: frame %0d group %0d beat %0d: expected %h, got %h",
-                                     dg_out_frame, dg_group_of(dg_out_frame), dg_beats, exp, dg_out_tdata);
-                    end
-                end
-                dg_beats++;
-            end
-        end
-    end
     endgenerate
 
     //--------------------------------------------------------------------------
@@ -1090,9 +1001,11 @@ module tb_isp_color_top #(
         wait(save_done == save_num);                              //every axis_img_save has saved its frames
         repeat(100) @ (posedge pixel_clk);
         $display("> Simulate Done: %0d frames, %0d saved streams, output in %s", FRAME_NUM, save_num, out_dir);
-        if(EN_BAYER_DG)
-            $display("> DG sequence check: %0d frames, %0d beats, %0d errors, %s",
-                     dg_frames, dg_beats, dg_err, (dg_err == 0 && dg_beats > 0) ? "PASS" : "FAIL");
+        if(TB_CASE != "") begin
+            case_pass = case_checked && case_err == 0 && case_beats > 0;
+            $display("> CASE %s: %0d frames, %0d beats, %0d errors, %s",
+                     TB_CASE, case_frames, case_beats, case_err, case_pass ? "PASS" : "FAIL");
+        end
         test_complete = 1;
         $stop;
     end

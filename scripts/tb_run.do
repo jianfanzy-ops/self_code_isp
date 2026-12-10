@@ -15,6 +15,9 @@
 #   - the testbench: ../tb/<TB_TOP>.sv, TB_TOP from local_paths.do; without it the
 #     only ../tb/*.sv is used
 #   - the generated list is written to compile_auto.f (look there when a file is missing)
+#   - cases: TB_CASES (local_paths.do) lists the cases of ../tb/tb_case/ to run, each with
+#     its own vsim arguments; compiled once, then one simulation per case, a summary at
+#     the end; images of a case go to ../pic/out/<case>/. Without TB_CASES: one run, no case
 #
 # This script is not changed:
 #   - image, frame count, handshake mode and the DUT are set in the testbench (../tb/)
@@ -25,7 +28,7 @@
 #------------------------------------------------------------------------------
 # settings
 #------------------------------------------------------------------------------
-set SRC_ROOTS     {../isp_color_bench ../tb/tb_rtl}
+set SRC_ROOTS     {../isp_color_bench ../tb/tb_rtl ../tb/tb_case}
 # the scripts are always in scripts/ beside tb/ and pic/.
 # The directory of this .do file is the current directory: Questa must be started
 # there (run_img_sim.bat does it). "info script" is not used on purpose, inside
@@ -49,6 +52,7 @@ set EXCLUDE_FILES {}
 #   local_paths.do (copy of local_paths_example.do, not handed on)
 #       QUESTA_BIN  : folder of vsim.exe, only read by run_img_sim.bat
 #       TB_TOP      : testbench top to simulate, file ../tb/<TB_TOP>.sv
+#       TB_CASES    : cases to run, one per line: {<case> <vsim arguments of this case>}
 #   sim_libs.do    (copy of sim_libs_example.do, not handed on)
 #       SIM_LIBS    : precompiled simulation libraries the DUT needs (vendor IP, primitives),
 #                     a library name (searched in SIM_LIB_DIR) or the full path of a library
@@ -58,6 +62,7 @@ set EXCLUDE_FILES {}
 # sim_libs.do no library is added.
 #------------------------------------------------------------------------------
 set TB_TOP      {}
+set TB_CASES    {}
 set SIM_LIBS    {}
 set SIM_LIB_DIR {}
 
@@ -235,7 +240,41 @@ foreach d $lib_dirs {
     }
 }
 
-lappend vsim_cmd -voptargs=+acc work.$TB_TOP
-eval $vsim_cmd
+# -onfinish stop: $finish / $fatal stop the run, so the next case still starts
+lappend vsim_cmd -voptargs=+acc -onfinish stop
 
-run -all
+if {[llength $TB_CASES] == 0} {
+    eval [concat $vsim_cmd work.$TB_TOP]
+    run -all
+} else {
+    # one simulation per case, the result is read from the testbench variables
+    set summary {}
+    foreach c $TB_CASES {
+        set name [lindex $c 0]
+        set args [lrange $c 1 end]
+        set out  [file join $OUT_DIR $name]
+        file mkdir $out
+        puts "==== case $name: $args"
+        quit -sim
+        if {[catch {eval [concat $vsim_cmd [list -GTB_CASE=$name +OUT_DIR=$out] $args work.$TB_TOP]} msg]} {
+            lappend summary [list $name "LOAD_FAIL"]
+            continue
+        }
+        run -all
+        # unsigned: a 1-bit variable read as decimal is -1
+        set done [examine -radix unsigned /$TB_TOP/test_complete]
+        set pass [examine -radix unsigned /$TB_TOP/case_pass]
+        set errs [examine -radix unsigned /$TB_TOP/case_err]
+        if {$done != 1} {
+            set res "FAIL (did not finish)"
+        } elseif {$pass == 1} {
+            set res "PASS"
+        } else {
+            set res "FAIL ($errs errors)"
+        }
+        lappend summary [list $name $res]
+    }
+    quit -sim
+    puts "==== cases: [llength $TB_CASES]"
+    foreach s $summary { puts [format "  %-16s %s" [lindex $s 0] [lindex $s 1]] }
+}
