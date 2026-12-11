@@ -23,6 +23,7 @@
 //2026/12/10           v1.9     :   elaboration error when PIXEL_AXIS_USER_WIDTH < `ISP_USER_WIDTH_MIN
 //2026/12/11           v2.0     :   sequence inputs i_first_frame_flag / i_seq_rst / i_seq_num registered, CBG dig_gain i_seq_rst / i_frame_count tied
 //2026/12/11           v2.1     :   i_seq_num width [$clog2(SEQ_MAX_NUM):0]
+//2026/12/11           v2.2     :   sequence inputs: 2-FF sync with ASYNC_REG (were registered once)
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -245,20 +246,38 @@ module isp_color_top #(
 `include "./define_isp.sv"
 `include "./isp_color_register.sv"
 
-  logic         first_frame_flag   = 0;//i_first_frame_flag registered
-  logic         r_first_frame_flag = 0;
-  logic         first_frame_flag_neg  ;
-  logic			axis_tuser_bit6 = 0;
-  logic         seq_rst            = 0;//i_seq_rst registered
-  logic [$clog2(SEQ_MAX_NUM):0] seq_num = 1;//i_seq_num registered, 0 taken as 1
+  //sequence interface inputs from another clock domain: 2-FF sync, only the second stage is used
+  (* ASYNC_REG = "TRUE" *) logic                         first_frame_flag0  = 0;
+  (* ASYNC_REG = "TRUE" *) logic                         first_frame_flag1  = 0;
+  (* ASYNC_REG = "TRUE" *) logic                         seq_rst0           = 0;
+  (* ASYNC_REG = "TRUE" *) logic                         seq_rst1           = 0;
+  (* ASYNC_REG = "TRUE" *) logic [$clog2(SEQ_MAX_NUM):0] seq_num0           = 1;
+  (* ASYNC_REG = "TRUE" *) logic [$clog2(SEQ_MAX_NUM):0] seq_num1           = 1;
+  logic                                                  r_first_frame_flag = 0;//first_frame_flag1 delayed, for the falling edge
+  logic                                                  first_frame_flag_neg  ;
+  logic                                                  axis_tuser_bit6    = 0;
+  logic                                                  seq_rst               ;
+  logic [$clog2(SEQ_MAX_NUM):0]                          seq_num               ;//0 taken as 1
 
-  //sequence interface inputs registered once
   always @ (posedge i_pixel_clk) begin
-         first_frame_flag   <= i_first_frame_flag;
-         r_first_frame_flag <= first_frame_flag;
-         seq_rst            <= i_seq_rst;
-         seq_num            <= (i_seq_num == 0) ? 1 : i_seq_num;
+         first_frame_flag1  <= first_frame_flag0;
+         first_frame_flag0  <= i_first_frame_flag;
+         r_first_frame_flag <= first_frame_flag1;
   end
+
+  always @ (posedge i_pixel_clk) begin
+         seq_rst1 <= seq_rst0;
+         seq_rst0 <= i_seq_rst;
+  end
+
+  //i_seq_num changes only while the stream is stopped, a plain 2-FF sync is enough
+  always @ (posedge i_pixel_clk) begin
+         seq_num1 <= seq_num0;
+         seq_num0 <= i_seq_num;
+  end
+
+  assign seq_rst = seq_rst1;
+  assign seq_num = (seq_num1 == 0) ? 1 : seq_num1;
 
   always @ (posedge i_pixel_clk) begin 
 		  if(first_frame_flag_neg) 
@@ -268,7 +287,7 @@ module isp_color_top #(
   end
    
    
-  assign first_frame_flag_neg = r_first_frame_flag & (~first_frame_flag);
+  assign first_frame_flag_neg = r_first_frame_flag & (~first_frame_flag1);
 
   //input tuser: first frame flag made here, the other bits pass (WB / CCM flags or-ed later, bits from `ISP_USER_WIDTH_MIN up to the output)
   logic [PIXEL_AXIS_USER_WIDTH-1:0]           in_tuser;
