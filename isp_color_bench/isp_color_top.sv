@@ -21,6 +21,7 @@
 //                                  frame gap switching, test pattern restart and ISP SOF alignment removed
 //2026/12/10           v1.8     :   tuser bits [W-1:7] pass the ISP (were 0), PIXEL_AXIS_USER_WIDTH default 7
 //2026/12/10           v1.9     :   elaboration error when PIXEL_AXIS_USER_WIDTH < `ISP_USER_WIDTH_MIN
+//2026/12/11           v2.0     :   sequence inputs i_first_frame_flag / i_seq_rst / i_seq_num registered, CBG dig_gain i_seq_rst / i_frame_count tied
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -243,15 +244,22 @@ module isp_color_top #(
 `include "./define_isp.sv"
 `include "./isp_color_register.sv"
 
-  logic 	 	r_i_first_frame_flag=0;
-  logic 	 	first_frame_flag_neg;
+  logic         first_frame_flag   = 0;//i_first_frame_flag registered
+  logic         r_first_frame_flag = 0;
+  logic         first_frame_flag_neg  ;
   logic			axis_tuser_bit6 = 0;
-  logic [7:0]   seq_num;
-  
-  assign seq_num = i_seq_num == 0 ? 1 : i_seq_num;
-  
+  logic         seq_rst            = 0;//i_seq_rst registered
+  logic [7:0]   seq_num            = 1;//i_seq_num registered, 0 taken as 1
+
+  //sequence interface inputs registered once
+  always @ (posedge i_pixel_clk) begin
+         first_frame_flag   <= i_first_frame_flag;
+         r_first_frame_flag <= first_frame_flag;
+         seq_rst            <= i_seq_rst;
+         seq_num            <= (i_seq_num == 0) ? 8'd1 : i_seq_num;
+  end
+
   always @ (posedge i_pixel_clk) begin 
-		 r_i_first_frame_flag <= i_first_frame_flag;
 		  if(first_frame_flag_neg) 
 			 axis_tuser_bit6 <= 1'b1;
 	else  if(i_s_axis_tuser[`SOF] & i_s_axis_tvalid & o_s_axis_tready) 
@@ -259,7 +267,7 @@ module isp_color_top #(
   end
    
    
-  assign first_frame_flag_neg = r_i_first_frame_flag & (~i_first_frame_flag);
+  assign first_frame_flag_neg = r_first_frame_flag & (~first_frame_flag);
 
   //input tuser: first frame flag made here, the other bits pass (WB / CCM flags or-ed later, bits from `ISP_USER_WIDTH_MIN up to the output)
   logic [PIXEL_AXIS_USER_WIDTH-1:0]           in_tuser;
@@ -622,7 +630,9 @@ u_dig_gain_cbg
 (
     .i_pixel_clk			(i_pixel_clk			),
     .i_pixel_rst_n			(i_pixel_rst_n			),
-	.i_seq_num				(1						),
+    .i_seq_rst              (1'b0                   ),//one gain, no sequence
+	.i_seq_num				(8'd1					),
+    .i_frame_count          (16'd1                  ),
     .i_enable				(by_cbg_gain_en			),        
     .i_dig_gain_array		(by_cbg_gain			),  
     .i_s_axis_tvalid		(by_stc_tvalid			),
@@ -943,7 +953,7 @@ u_dig_gain
 (
     .i_pixel_clk			(i_pixel_clk			),
     .i_pixel_rst_n			(i_pixel_rst_n			),
-    .i_seq_rst              (i_seq_rst              ),
+    .i_seq_rst              (seq_rst                ),
 	.i_seq_num				(seq_num				),
     .i_frame_count          (seq_frame_num          ),
     .i_enable				(by_dg_gain_en			),        
@@ -987,7 +997,7 @@ u_bayer_white_balance_top
 (  
      .i_pixel_clk	               (i_pixel_clk	                     ),//    
      .i_pixel_rst_n                (i_pixel_rst_n                    ),//
-     .i_seq_rst                    (i_seq_rst                        ),
+     .i_seq_rst                    (seq_rst                          ),
 	 .i_seq_num					   (seq_num							 ),
      .i_frame_count                (seq_frame_num                    ),
      .i_wb_update_out              (by_wb_wb_update_out              ),	 
