@@ -10,6 +10,7 @@
 
 //-------------------- Modification History ----------------------------------- 
 //2025/4/9             v1.0	    :     File Created                     zhouyang
+//2026/12/11            v1.1     :     i_seq_num [$clog2(SEQ_MAX_NUM):0], holds SEQ_MAX_NUM when it is a power of 2
 module bayer_white_balance_top
 #(
      parameter    DEVICE_VENDOR             = "Xilinx"     ,//Anlu,Altera,Xilinx
@@ -28,7 +29,7 @@ module bayer_white_balance_top
      input                                                   	i_pixel_rst_n               ,//
      input                     	                             	i_wb_update_out             ,
      input                                                      i_seq_rst                   ,	 
-	 input  [$clog2(SEQ_MAX_NUM)-1:0]						 	i_seq_num			  		,
+	 input  [$clog2(SEQ_MAX_NUM):0]						 	i_seq_num			  		,
      input  [SEQ_MAX_NUM-1:0][15:0]                             i_frame_count               ,
 	 input  [1:0]              	                             	i_bayer_mode                ,//0: rggb 1: grbg 2: bggr 3: gbrg
 	 input  [PIXEL_WIDTH - 1 : 0]                            	i_threshold_value_min       ,// 

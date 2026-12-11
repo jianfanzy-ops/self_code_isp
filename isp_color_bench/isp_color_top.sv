@@ -22,6 +22,7 @@
 //2026/12/10           v1.8     :   tuser bits [W-1:7] pass the ISP (were 0), PIXEL_AXIS_USER_WIDTH default 7
 //2026/12/10           v1.9     :   elaboration error when PIXEL_AXIS_USER_WIDTH < `ISP_USER_WIDTH_MIN
 //2026/12/11           v2.0     :   sequence inputs i_first_frame_flag / i_seq_rst / i_seq_num registered, CBG dig_gain i_seq_rst / i_frame_count tied
+//2026/12/11           v2.1     :   i_seq_num width [$clog2(SEQ_MAX_NUM):0]
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -121,7 +122,7 @@ module isp_color_top #(
     input  logic                                           i_y_sensor_flip              ,
     input  logic                                           i_first_frame_flag           ,
     input  logic                                           i_seq_rst                    ,
-    input  logic [7:0]                                     i_seq_num                    ,
+    input  logic [$clog2(SEQ_MAX_NUM):0]                   i_seq_num                    ,//1 to SEQ_MAX_NUM, 0 taken as 1
     output logic [15:0]                                    o_width                      ,
     output logic [15:0]                                    o_height                     ,
     output logic [7:0]                                     o_isp_en_info                ,
@@ -249,14 +250,14 @@ module isp_color_top #(
   logic         first_frame_flag_neg  ;
   logic			axis_tuser_bit6 = 0;
   logic         seq_rst            = 0;//i_seq_rst registered
-  logic [7:0]   seq_num            = 1;//i_seq_num registered, 0 taken as 1
+  logic [$clog2(SEQ_MAX_NUM):0] seq_num = 1;//i_seq_num registered, 0 taken as 1
 
   //sequence interface inputs registered once
   always @ (posedge i_pixel_clk) begin
          first_frame_flag   <= i_first_frame_flag;
          r_first_frame_flag <= first_frame_flag;
          seq_rst            <= i_seq_rst;
-         seq_num            <= (i_seq_num == 0) ? 8'd1 : i_seq_num;
+         seq_num            <= (i_seq_num == 0) ? 1 : i_seq_num;
   end
 
   always @ (posedge i_pixel_clk) begin 

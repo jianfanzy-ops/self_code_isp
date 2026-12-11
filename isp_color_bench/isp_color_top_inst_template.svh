@@ -100,7 +100,7 @@ isp_color_top #(
     .i_y_sensor_flip              (i_y_sensor_flip                         ),
     .i_first_frame_flag           (i_first_frame_flag                      ),
     .i_seq_rst                    (i_seq_rst                               ),
-    .i_seq_num                    (i_seq_num                               ),
+    .i_seq_num                    (i_seq_num                               ),//1 to SEQ_MAX_NUM, 0 taken as 1
     .o_width                      (o_width                                 ),
     .o_height                     (o_height                                ),
     .o_isp_en_info                (o_isp_en_info                           ),

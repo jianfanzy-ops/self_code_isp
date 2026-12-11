@@ -204,7 +204,7 @@ module tb_isp_color_top #(
     int                                              case_frames       = 0  ;//case: frames checked
     bit                                              case_pass         = 0  ;//set at the end: the case passed
     logic                                            first_frame_flag  = 0  ;//falling edge: the next input frame is the first frame
-    logic [7:0]                                      seq_num           = 1  ;//groups of the per-frame sequences
+    logic [$clog2(SEQ_MAX_NUM):0]                    seq_num           = 1  ;//groups of the per-frame sequences
 
     // register access
     logic                                            wr_en           = 0  ;

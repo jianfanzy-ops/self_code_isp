@@ -11,6 +11,7 @@
 //-------------------- Modification History -----------------------------------
 //2023/8/29            v1.0     :     File Created                     zhouyang   
 //2025/4/9             v2.0	    :     change to axi_stream interface   zhouyang
+//2026/12/11            v2.1     :     i_seq_num [$clog2(SEQ_MAX_NUM):0], holds SEQ_MAX_NUM when it is a power of 2
 module bayer_white_balance_transformation #(
      parameter    DEVICE_VENDOR          = "Xilinx"     ,//Anlu,Altera,Xilinx
      parameter    DEVICE_SERIES          = "artixuplus" ,//artixuplus
@@ -25,7 +26,7 @@ module bayer_white_balance_transformation #(
 	 input                                                   i_pixel_rst_n         , 
 	 input                                                   i_transform_en        ,
      input                                                   i_seq_rst             ,
-	 input  [$clog2(SEQ_MAX_NUM)-1:0]						 i_seq_num			   ,
+	 input  [$clog2(SEQ_MAX_NUM):0]						 i_seq_num			   ,
      input  [SEQ_MAX_NUM-1:0][15:0]                          i_frame_count         ,
 	 input  [1 :0]                                           i_bayer_mode          , //0: rggb 1: grbg 2: bggr 3: gbrg
      input  [SEQ_MAX_NUM-1:0][15:0]                      	 i_balance_ratio_r     , 

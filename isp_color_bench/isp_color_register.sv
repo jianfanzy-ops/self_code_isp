@@ -1,5 +1,6 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_000D;//顶层序列化接口输入i_first_frame_flag/i_seq_rst/i_seq_num打一拍
+  parameter ISP_VERSION_NUMBER = 32'h0000_000E;//i_seq_num位宽改为[$clog2(SEQ_MAX_NUM):0]（顶层、白平衡），SEQ_MAX_NUM为2的幂时序列数可取到最大值
+//0x0000_000D：顶层序列化接口输入i_first_frame_flag/i_seq_rst/i_seq_num打一拍
 //0x0000_000C：PIXEL_AXIS_USER_WIDTH小于`ISP_USER_WIDTH_MIN（define_isp.sv，目前为7）时综合/仿真报错
 //0x0000_000B：tuser高位透传：ISP入口保留[W-1:7]，双边滤波/按列DSNU/PRNU延迟线位宽修正，合并抽点和水平翻转透传高位
 //0x0000_000A：roi：ROI最后一行的行尾拍等到输入帧尾再发，释放拍的tuser高位（帧状态）取释放时的输入拍
