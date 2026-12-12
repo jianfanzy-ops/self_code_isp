@@ -24,6 +24,8 @@
 //2026/12/11           v2.0     :   sequence inputs i_first_frame_flag / i_seq_rst / i_seq_num registered, CBG dig_gain i_seq_rst / i_frame_count tied
 //2026/12/11           v2.1     :   i_seq_num width [$clog2(SEQ_MAX_NUM):0]
 //2026/12/11           v2.2     :   sequence inputs: 2-FF sync with ASYNC_REG (were registered once)
+//2026/12/12           v2.3     :   mono output: the PIXEL_WIDTH-bit value in the low bits (was the high 8 bits copied to R, G, B),
+//                                  mono test pattern a PIXEL_WIDTH-bit ramp
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -111,7 +113,7 @@ module isp_color_top #(
     parameter SEQ_MAX_NUM              = 32          ,
     //test pattern and output
     parameter EN_TEST_PATTERN          = 0           ,//1: test pattern can replace the ISP output
-    parameter OUT_PIXEL_WIDTH          = 24           //bits per output pixel: RGB888 {R,G,B}, mono: R = G = B
+    parameter OUT_PIXEL_WIDTH          = 24           //bits per output pixel, >= PIXEL_WIDTH and 24: mono in the low PIXEL_WIDTH bits, RGB888 {R,G,B}
 )
 (
     input  logic                                           i_pixel_clk                  ,
@@ -1460,6 +1462,7 @@ generate
 if(EN_TEST_PATTERN) begin : MD_TEST_PATTERN
   axis_test_partten #(
      .PIXEL_WIDTH            (24                    ),
+     .MONO_WIDTH             (PIXEL_WIDTH           ),
      .PIXEL_TAP_NUM          (PIXEL_TAP_NUM         ),
      .PIXEL_AXIS_USER_WIDTH  (4                     )
   )
@@ -1499,14 +1502,20 @@ endgenerate
          end
   end
 
-  //mono (ISP output, test pattern Mono8): R = G = B; BGR8 swaps R and B of the RGB8 test pattern
-  localparam OUT_CHANNEL_WIDTH = OUT_PIXEL_WIDTH/3;//8, ISP pixels wider than 8 bits keep their high bits
+  //mono (ISP output, mono test pattern): the PIXEL_WIDTH-bit value in the low bits; BGR8 swaps R and B of the RGB8 test pattern
   always_comb begin
       for(int i=0;i<PIXEL_TAP_NUM;i++) begin
-          isp_tdata[i]     = {3{by_lut_tdata[i][PIXEL_WIDTH-1 -: OUT_CHANNEL_WIDTH]}};
-          tsp_out_tdata[i] = !tsp_fmt ? {3{tsp_tdata[i][7:0]}} :
-                             rgb_type ? {tsp_tdata[i][7:0],tsp_tdata[i][15:8],tsp_tdata[i][23:16]} : tsp_tdata[i];
+          isp_tdata[i]     = OUT_PIXEL_WIDTH'(by_lut_tdata[i]);
+          tsp_out_tdata[i] = !tsp_fmt ? OUT_PIXEL_WIDTH'(tsp_tdata[i][PIXEL_WIDTH-1:0]) :
+                             rgb_type ? OUT_PIXEL_WIDTH'({tsp_tdata[i][7:0],tsp_tdata[i][15:8],tsp_tdata[i][23:16]}) :
+                                        OUT_PIXEL_WIDTH'(tsp_tdata[i]);
       end
+  end
+
+  //the output holds the mono value and RGB888
+  if(OUT_PIXEL_WIDTH < PIXEL_WIDTH || OUT_PIXEL_WIDTH < 24 || PIXEL_WIDTH > 24) begin : CHK_OUT_PIXEL_WIDTH
+      $error("OUT_PIXEL_WIDTH = %0d, PIXEL_WIDTH = %0d: need PIXEL_WIDTH <= 24 and OUT_PIXEL_WIDTH >= 24, >= PIXEL_WIDTH",
+             OUT_PIXEL_WIDTH, PIXEL_WIDTH);
   end
 
   assign by_lut_tready = tsp_sel ? 1'b1 : i_m_axis_tready;//test pattern: ISP output drained

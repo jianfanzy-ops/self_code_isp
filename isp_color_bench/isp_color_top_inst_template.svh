@@ -89,7 +89,7 @@ isp_color_top #(
     .SEQ_MAX_NUM                  (32                                      ),
     //test pattern and output
     .EN_TEST_PATTERN              (0                                       ),//1: test pattern can replace the ISP output
-    .OUT_PIXEL_WIDTH              (24                                      ) //bits per output pixel: RGB888 {R,G,B}, mono: R = G = B
+    .OUT_PIXEL_WIDTH              (24                                      ) //bits per output pixel, >= PIXEL_WIDTH and 24: mono in the low PIXEL_WIDTH bits, RGB888 {R,G,B}
 ) u_isp_color_top (
     .i_pixel_clk                  (i_pixel_clk                             ),
     .i_pixel_rst_n                (i_pixel_rst_n                           ),

@@ -98,8 +98,10 @@ module tb_isp_color_top #(
 
     localparam CHANNEL_NUM   = 1;                            //isp_color_top takes one channel (gray / Bayer)
     localparam PIXEL_WIDTH   = CHANNEL_NUM*CHANNEL_WIDTH;
-    localparam OUT_CHANNEL_NUM = 3;                          //isp_color_top output: RGB888 {R,G,B}, mono: R = G = B
-    localparam OUT_PIXEL_WIDTH = OUT_CHANNEL_NUM*8;
+    localparam OUT_PIXEL_WIDTH = (PIXEL_WIDTH > 24) ? PIXEL_WIDTH : 24;//isp_color_top output: mono in the low PIXEL_WIDTH bits, RGB888 {R,G,B}
+    localparam OUT_RGB         = TSP_EN && TSP_FMT;          //RGB test pattern on the output, else mono
+    localparam OUT_CHANNEL_NUM = OUT_RGB ? 3  : 1;
+    localparam SAVE_PIX_WIDTH  = OUT_RGB ? 24 : PIXEL_WIDTH; //bits of a saved output pixel
 
     // clock and reset
     logic                                            pixel_clk       = 0  ;
@@ -316,7 +318,8 @@ module tb_isp_color_top #(
     logic [15:0]                                     isp_o_height         ;
     logic                                            dut_axis_tvalid      ;
     logic                                            dut_axis_tready = 0  ;
-    logic [PIXEL_TAP_NUM-1:0][OUT_PIXEL_WIDTH-1:0]   dut_axis_tdata       ;//pixels that are saved
+    logic [PIXEL_TAP_NUM-1:0][OUT_PIXEL_WIDTH-1:0]   dut_axis_tdata       ;
+    logic [PIXEL_TAP_NUM-1:0][SAVE_PIX_WIDTH-1:0]    save_axis_tdata      ;//pixels that are saved: low bits of the output
     logic [DUT_USER_WIDTH-1:0]                       dut_axis_tuser       ;
 
     initial begin
@@ -865,8 +868,12 @@ module tb_isp_color_top #(
     //--------------------------------------------------------------------------
     // output images: the ISP output, and every enabled stage inside the ISP
     //--------------------------------------------------------------------------
+    always_comb
+        for(int i=0;i<PIXEL_TAP_NUM;i++)
+            save_axis_tdata[i] = dut_axis_tdata[i][SAVE_PIX_WIDTH-1:0];
+
     axis_img_save #(
-        .PIXEL_WIDTH           (OUT_PIXEL_WIDTH      ),
+        .PIXEL_WIDTH           (SAVE_PIX_WIDTH       ),
         .PIXEL_TAP_NUM         (PIXEL_TAP_NUM        ),
         .PIXEL_AXIS_USER_WIDTH (DUT_USER_WIDTH       ),
         .CHANNEL_NUM           (OUT_CHANNEL_NUM      ),
@@ -876,7 +883,7 @@ module tb_isp_color_top #(
         .i_pixel_rst_n         (pixel_rst_n          ),
         .i_s_axis_tvalid       (dut_axis_tvalid      ),
         .i_s_axis_tready       (dut_axis_tready      ),
-        .i_s_axis_tdata        (dut_axis_tdata       ),
+        .i_s_axis_tdata        (save_axis_tdata      ),
         .i_s_axis_tuser        (dut_axis_tuser       )
     );
 
