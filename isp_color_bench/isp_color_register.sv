@@ -1,5 +1,6 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_0011;//双线性去马赛克改为矩阵输入接口空壳（EN_MATRIX_INPUT），顶层尚未例化
+  parameter ISP_VERSION_NUMBER = 32'h0000_0012;//双线性去马赛克空壳输出改为RGB三通道同值（窗口中心）
+//0x0000_0011：双线性去马赛克改为矩阵输入接口空壳（EN_MATRIX_INPUT），顶层尚未例化
 //0x0000_0010：单色输出改为原位宽放低位（原来取高8位复制成RGB三份），单色测试图按PIXEL_WIDTH位产生
 //0x0000_000F：顶层序列化接口输入改为两级同步，带ASYNC_REG属性（跨时钟域）
 //0x0000_000E：i_seq_num位宽改为[$clog2(SEQ_MAX_NUM):0]（顶层、白平衡），SEQ_MAX_NUM为2的幂时序列数可取到最大值

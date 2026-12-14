@@ -12,8 +12,8 @@
 
 //-------------------- Modification History -----------------------------------
 //2025/5/6             v1.0     :     File Created                     yangzhaopeng
-//2026/12/14           v2.0     :     shell of the matrix input interface (EN_MATRIX_INPUT): the window center passes
-//                                    in the low bits, the bilinear interpolation is filled in later
+//2026/12/14           v2.0     :     shell of the matrix input interface (EN_MATRIX_INPUT): the window center goes to
+//                                    B, G and R, the bilinear interpolation is filled in later
 
 module demosaic_bilinear_interpolation #(
     parameter PIXEL_WIDTH           = 8    ,//bits per pixel
@@ -84,7 +84,7 @@ end else begin : GEN_MATRIX_IN
 end
 endgenerate
 
-    //shell: the window center passes in the low bits (Bayer), the bilinear interpolation is filled in later
+    //shell: the window center on all three channels, the bilinear interpolation is filled in later
     always @ (posedge i_pixel_clk) begin
         if(~i_pixel_rst_n)
             o_m_axis_tvalid <= 1'b0;
@@ -96,7 +96,7 @@ endgenerate
         if(i_m_axis_tready) begin
             o_m_axis_tuser <= matrix_3x3_tuser;
             for(int i=0;i<PIXEL_TAP_NUM;i++)
-                o_m_axis_tdata[i] <= {{(2*PIXEL_WIDTH){1'b0}}, matrix_3x3_tdata[i][4]};
+                o_m_axis_tdata[i] <= {3{matrix_3x3_tdata[i][4]}};
         end
     end
 
