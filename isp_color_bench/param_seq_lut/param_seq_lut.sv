@@ -14,6 +14,7 @@
 //2026/12/14           v1.0     :     File Created
 //2026/12/14           v1.1     :     DATA_WIDTH parameter, frame table built only when EN_FRAME_LUT = 1
 //2026/12/14           v1.2     :     IDX_W moved from the parameters to a localparam
+//2026/12/14           v1.3     :     value table power-up default 1 (was 100)
 
 module param_seq_lut #(
     parameter int SEQ_MAX      = 32              ,
@@ -56,7 +57,7 @@ module param_seq_lut #(
 
     //value table
     (* ram_style = "distributed" *)
-    logic [DATA_WIDTH-1:0] value_lut [0:SEQ_MAX-1] = '{default: DATA_WIDTH'(100)}; //    value table : SEQ_MAX x DATA_WIDTH    byte addr 0x00 ~ 0x7C
+    logic [DATA_WIDTH-1:0] value_lut [0:SEQ_MAX-1] = '{default: DATA_WIDTH'(1)};   //    value table : SEQ_MAX x DATA_WIDTH    byte addr 0x00 ~ 0x7C
     //frame table, EN_FRAME_LUT = 1 only
     (* ram_style = "distributed" *)
     logic [DATA_WIDTH-1:0] frame_lut [0:SEQ_MAX-1] = '{default: DATA_WIDTH'(1)};   //    frame table : SEQ_MAX x DATA_WIDTH    byte addr 0x80 ~ 0xFC
