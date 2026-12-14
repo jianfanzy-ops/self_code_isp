@@ -1,6 +1,5 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_001D;//param_seq_lut值表上电默认值改为1（原为100），数字增益表、白平衡比值表随之默认1
-//0x0000_001C：数字增益表、白平衡比值表、帧数表改用param_seq_lut（分布式RAM，原为寄存器数组），序列计数移到顶层（数字增益输入的SOF处切换），白平衡比值每写完一组用update_en提交一次，读回表里已生效的值
+  parameter ISP_VERSION_NUMBER = 32'h0000_001C;//数字增益表、白平衡比值表、帧数表改用param_seq_lut（分布式RAM，原为寄存器数组），序列计数移到顶层（数字增益输入的SOF处切换），白平衡比值每写完一组用update_en提交一次，读回表里已生效的值
 //0x0000_001B：降噪寄存器移到0x1100段（filter_sel 0x1100、sp_weight 0x1104、medf_mode 0x1108），0x700~0x7CF留给白平衡比值第19~31组
 //0x0000_001A：param_seq_lut的IDX_W改为模块内部localparam
 //0x0000_0019：新增param_seq_lut（序列化参数表，分布式RAM）：DATA_WIDTH参数化，EN_FRAME_LUT条件编译帧数表；顶层尚未例化
