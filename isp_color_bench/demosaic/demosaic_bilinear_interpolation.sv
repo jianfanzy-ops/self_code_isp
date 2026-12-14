@@ -14,6 +14,8 @@
 //2025/5/6             v1.0     :     File Created                     yangzhaopeng
 //2026/12/14           v2.0     :     shell of the matrix input interface (EN_MATRIX_INPUT): the window center goes to
 //                                    B, G and R, the bilinear interpolation is filled in later
+//2026/12/14           v2.1     :     shell without a window (matrix_3x3_gen removed): the input pixel or the input
+//                                    window center goes to B, G and R
 
 module demosaic_bilinear_interpolation #(
     parameter PIXEL_WIDTH           = 8    ,//bits per pixel
@@ -45,58 +47,28 @@ module demosaic_bilinear_interpolation #(
 
     `include "./../define_isp.sv"
 
-    //3x3 window of every pixel, tvalid / tuser of the center [4]
-    logic                                            matrix_3x3_tvalid ;
-    logic                                            matrix_3x3_tready ;
-    logic [PIXEL_TAP_NUM-1:0][8:0][PIXEL_WIDTH-1:0]  matrix_3x3_tdata  ;
-    logic [PIXEL_AXIS_USER_WIDTH-1:0]                matrix_3x3_tuser  ;
+    //center pixel: the input pixel (EN_MATRIX_INPUT = 0) or [4] of the input window (EN_MATRIX_INPUT = 1)
+    logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]       center_tdata ;
 
-    assign matrix_3x3_tready = i_m_axis_tready;
+    always_comb
+        for(int i=0;i<PIXEL_TAP_NUM;i++)
+            center_tdata[i] = (EN_MATRIX_INPUT == 0) ? i_s_axis_tdata[i] : i_matrix_3x3_tdata[i][4];
 
-generate
-if(EN_MATRIX_INPUT == 0) begin : GEN_MATRIX
-    matrix_3x3_gen #(
-        .PIXEL_WIDTH            (PIXEL_WIDTH           ),
-        .PIXEL_TAP_NUM          (PIXEL_TAP_NUM         ),
-        .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH ),
-        .PIXEL_LINE_WIDTH_MAX   (PIXEL_LINE_WIDTH_MAX  )
-    )
-    u_matrix_3x3_gen
-    (
-        .i_pixel_clk            (i_pixel_clk           ),
-        .i_pixel_rst_n          (i_pixel_rst_n         ),
-        .i_x_width              (i_x_width             ),
-        .i_y_height             (i_y_height            ),
-        .i_s_axis_tvalid        (i_s_axis_tvalid       ),
-        .o_s_axis_tready        (o_s_axis_tready       ),
-        .i_s_axis_tdata         (i_s_axis_tdata        ),
-        .i_s_axis_tuser         (i_s_axis_tuser        ),
-        .o_m_axis_tvalid        (matrix_3x3_tvalid     ),
-        .i_m_axis_tready        (matrix_3x3_tready     ),
-        .o_m_axis_tdata         (matrix_3x3_tdata      ),
-        .o_m_axis_tuser         (matrix_3x3_tuser      )
-    );
-end else begin : GEN_MATRIX_IN
-    assign matrix_3x3_tvalid = i_s_axis_tvalid    ;
-    assign matrix_3x3_tdata  = i_matrix_3x3_tdata ;
-    assign matrix_3x3_tuser  = i_s_axis_tuser     ;
-    assign o_s_axis_tready   = matrix_3x3_tready  ;
-end
-endgenerate
+    assign o_s_axis_tready = i_m_axis_tready;
 
-    //shell: the window center on all three channels, the bilinear interpolation is filled in later
+    //shell: the center pixel on all three channels, the bilinear interpolation is filled in later
     always @ (posedge i_pixel_clk) begin
         if(~i_pixel_rst_n)
             o_m_axis_tvalid <= 1'b0;
         else if(i_m_axis_tready)
-            o_m_axis_tvalid <= matrix_3x3_tvalid;
+            o_m_axis_tvalid <= i_s_axis_tvalid;
     end
 
     always @ (posedge i_pixel_clk) begin
         if(i_m_axis_tready) begin
-            o_m_axis_tuser <= matrix_3x3_tuser;
+            o_m_axis_tuser <= i_s_axis_tuser;
             for(int i=0;i<PIXEL_TAP_NUM;i++)
-                o_m_axis_tdata[i] <= {3{matrix_3x3_tdata[i][4]}};
+                o_m_axis_tdata[i] <= {3{center_tdata[i]}};
         end
     end
 
