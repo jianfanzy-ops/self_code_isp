@@ -14,6 +14,8 @@
 //2026/12/14           v1.0     :     File Created
 //2026/12/14           v1.1     :     DATA_WIDTH parameter, frame table built only when EN_FRAME_LUT = 1
 //2026/12/14           v1.2     :     IDX_W moved from the parameters to a localparam
+//2026/12/14           v1.3     :     IDX_W at least 1 (SEQ_MAX = 1), frame table index from the offset in the frame section
+//                                     (was wrong when SEQ_MAX is not a power of 2)
 
 module param_seq_lut #(
     parameter int SEQ_MAX      = 32              ,
@@ -41,7 +43,7 @@ module param_seq_lut #(
     output logic                    o_lut_rd_valid_b
 );
 
-    localparam  IDX_W     = $clog2(SEQ_MAX);                               //table index bits
+    localparam  IDX_W     = (SEQ_MAX > 1) ? $clog2(SEQ_MAX) : 1;           //table index bits
     localparam  VAL_BYTES = SEQ_MAX * 4;                                   //0x80
     localparam  FRM_BASE  = VAL_BYTES;                                     //0x80
     localparam  LUT_BYTES = (EN_FRAME_LUT != 0) ? FRM_BASE * 2 : VAL_BYTES;//0x100, value table only: 0x80
@@ -49,6 +51,10 @@ module param_seq_lut #(
     wire wr_sel;
     wire ra_sel;
     wire rb_sel;
+
+    wire [31:0]      wr_off;
+    wire [31:0]      ra_off;
+    wire [31:0]      rb_off;
 
     wire [IDX_W-1:0] wr_idx;
     wire [IDX_W-1:0] ra_idx;
@@ -72,9 +78,14 @@ module param_seq_lut #(
     assign ra_sel = (EN_FRAME_LUT != 0) && (i_lut_rd_addr_a >= FRM_BASE) && (i_lut_rd_addr_a < LUT_BYTES);
     assign rb_sel = (EN_FRAME_LUT != 0) && (i_lut_rd_addr_b >= FRM_BASE) && (i_lut_rd_addr_b < LUT_BYTES);
 
-    assign wr_idx =   i_lut_wr_addr[IDX_W+1:2];
-    assign ra_idx = i_lut_rd_addr_a[IDX_W+1:2];
-    assign rb_idx = i_lut_rd_addr_b[IDX_W+1:2];
+    //offset in its own table: FRM_BASE has index bits set when SEQ_MAX is not a power of 2
+    assign wr_off = wr_sel ? i_lut_wr_addr   - FRM_BASE : i_lut_wr_addr  ;
+    assign ra_off = ra_sel ? i_lut_rd_addr_a - FRM_BASE : i_lut_rd_addr_a;
+    assign rb_off = rb_sel ? i_lut_rd_addr_b - FRM_BASE : i_lut_rd_addr_b;
+
+    assign wr_idx = wr_off[IDX_W+1:2];
+    assign ra_idx = ra_off[IDX_W+1:2];
+    assign rb_idx = rb_off[IDX_W+1:2];
 
 
     //write port

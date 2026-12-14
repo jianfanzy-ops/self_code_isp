@@ -30,6 +30,7 @@
 //2026/12/14           v2.5     :   demosaic Bayer format follows the horizontal flip (by_reverse_x_en)
 //2026/12/14           v2.6     :   DG gains, WB ratios and frame counts in param_seq_lut tables (were register arrays),
 //                                  sequence index made here at the SOF into DG, WB ratios committed per group by update_en
+//2026/12/14           v2.7     :   SEQ_MAX_NUM = 1 allowed again (DG uses its table with EN_GAIN_LUT = 1)
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -744,7 +745,8 @@ dig_gain #(
     .PIXEL_TAP_NUM          (PIXEL_TAP_NUM          ),  
     .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH  ),  
     .DECIMALS_WIDTH         (BAYER_DG_DECIMAL_WIDTH	),
-	.GAIN_ARRY_NUM			(1						)	
+	.GAIN_ARRY_NUM			(1						),
+    .EN_GAIN_LUT            (0                      ) 
 )
 u_dig_gain_cbg
 (
@@ -1063,10 +1065,6 @@ end else begin
 
 end  	
 
-if((EN_BAYER_DG || EN_BAYER_WB) && SEQ_MAX_NUM < 2) begin : CHK_SEQ_MAX_NUM
-    $error("SEQ_MAX_NUM = %0d: the DG / WB tables need SEQ_MAX_NUM >= 2", SEQ_MAX_NUM);
-end
-
 //frame count table: frame section of param_seq_lut (default 1), host offset + SEQ_MAX_NUM*4
 if(EN_BAYER_DG || EN_BAYER_WB) begin : MD_SEQ_FRAME_LUT
 param_seq_lut #(
@@ -1104,7 +1102,8 @@ dig_gain #(
     .PIXEL_TAP_NUM          (PIXEL_TAP_NUM          ),  
     .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH  ),  
     .DECIMALS_WIDTH         (BAYER_DG_DECIMAL_WIDTH	),
-	.GAIN_ARRY_NUM			(SEQ_MAX_NUM			)	
+	.GAIN_ARRY_NUM			(SEQ_MAX_NUM			),
+    .EN_GAIN_LUT            (1                      ) 
 )
 u_dig_gain
 (

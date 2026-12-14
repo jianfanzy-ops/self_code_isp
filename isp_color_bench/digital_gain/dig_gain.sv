@@ -1,11 +1,12 @@
 `timescale 1ns/1ps
 ////////////////////////////////////////////////////////////////////////////
 // Function              :       digital gain of the pixel stream, the gain of a frame is taken at its SOF:
-//                               GAIN_ARRY_NUM = 1: i_dig_gain, GAIN_ARRY_NUM > 1: gain table (param_seq_lut) at i_seq_idx
+//                               EN_GAIN_LUT = 0: i_dig_gain, EN_GAIN_LUT = 1: gain table (param_seq_lut) at i_seq_idx
 // Module Name           :       dig_gain
 //-------------------- Modification History -----------------------------------
 //2026/12/14           v2.0     :     gain table in param_seq_lut (distributed RAM), sequence index from the top (i_seq_idx);
 //                                    i_dig_gain_array / i_seq_rst / i_seq_num / i_frame_count removed
+//2026/12/14           v2.1     :     EN_GAIN_LUT selects the table (was GAIN_ARRY_NUM > 1), a table of one gain allowed
 
 module dig_gain #(
     parameter    DEVICE_VENDOR          = "Altera"    , 
@@ -14,14 +15,15 @@ module dig_gain #(
     parameter    PIXEL_TAP_NUM          = 4,            
     parameter    PIXEL_AXIS_USER_WIDTH  = 7,            
     parameter    DECIMALS_WIDTH         = 12,
-    parameter	 GAIN_ARRY_NUM			= 8 
+    parameter	 GAIN_ARRY_NUM			= 8 ,//table size
+    parameter    EN_GAIN_LUT            = 1  //1: gain table 0: i_dig_gain
 )(
     input                                            	i_pixel_clk,
     input                                            	i_pixel_rst_n,
     input                                            	i_enable,        
-    input  [15:0]                                       i_dig_gain      ,//GAIN_ARRY_NUM = 1: gain of every frame
-    input  [((GAIN_ARRY_NUM > 1) ? $clog2(GAIN_ARRY_NUM) : 1)-1:0] i_seq_idx,//GAIN_ARRY_NUM > 1: table index of the next frame, stable before its SOF
-    //gain table (GAIN_ARRY_NUM > 1): byte address offset, host write / readback
+    input  [15:0]                                       i_dig_gain      ,//EN_GAIN_LUT = 0: gain of every frame
+    input  [((GAIN_ARRY_NUM > 1) ? $clog2(GAIN_ARRY_NUM) : 1)-1:0] i_seq_idx,//EN_GAIN_LUT = 1: table index of the next frame, stable before its SOF
+    //gain table (EN_GAIN_LUT = 1): byte address offset, host write / readback
     input  logic                                        i_lut_wr_en     ,
     input  logic [31:0]                                 i_lut_wr_addr   ,
     input  logic [31:0]                                 i_lut_wr_din    ,
@@ -73,7 +75,7 @@ assign o_s_axis_tready = i_m_axis_tready;
 
 // ============================================================================
 generate
-    if(GAIN_ARRY_NUM > 1) begin : GEN_GAIN_LUT
+    if(EN_GAIN_LUT) begin : GEN_GAIN_LUT
         param_seq_lut #(
             .SEQ_MAX          (GAIN_ARRY_NUM   ),
             .DATA_WIDTH       (16              ),
