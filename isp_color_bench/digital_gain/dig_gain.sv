@@ -1,3 +1,12 @@
+`timescale 1ns/1ps
+////////////////////////////////////////////////////////////////////////////
+// Function              :       digital gain of the pixel stream, the gain of a frame is taken at its SOF:
+//                               GAIN_ARRY_NUM = 1: i_dig_gain, GAIN_ARRY_NUM > 1: gain table (param_seq_lut) at i_seq_idx
+// Module Name           :       dig_gain
+//-------------------- Modification History -----------------------------------
+//2026/12/14           v2.0     :     gain table in param_seq_lut (distributed RAM), sequence index from the top (i_seq_idx);
+//                                    i_dig_gain_array / i_seq_rst / i_seq_num / i_frame_count removed
+
 module dig_gain #(
     parameter    DEVICE_VENDOR          = "Altera"    , 
     parameter    DEVICE_SERIES          = "artixuplus", 
@@ -10,10 +19,16 @@ module dig_gain #(
     input                                            	i_pixel_clk,
     input                                            	i_pixel_rst_n,
     input                                            	i_enable,        
-    input  [GAIN_ARRY_NUM-1:0][15:0]					i_dig_gain_array, 
-    input                                               i_seq_rst       ,
-    input  [7:0]										i_seq_num		, 
-    input  [GAIN_ARRY_NUM-1:0][15:0]                    i_frame_count   ,
+    input  [15:0]                                       i_dig_gain      ,//GAIN_ARRY_NUM = 1: gain of every frame
+    input  [((GAIN_ARRY_NUM > 1) ? $clog2(GAIN_ARRY_NUM) : 1)-1:0] i_seq_idx,//GAIN_ARRY_NUM > 1: table index of the next frame, stable before its SOF
+    //gain table (GAIN_ARRY_NUM > 1): byte address offset, host write / readback
+    input  logic                                        i_lut_wr_en     ,
+    input  logic [31:0]                                 i_lut_wr_addr   ,
+    input  logic [31:0]                                 i_lut_wr_din    ,
+    input  logic                                        i_lut_rd_en     ,
+    input  logic [31:0]                                 i_lut_rd_addr   ,
+    output logic [31:0]                                 o_lut_rd_dout   ,
+    output logic                                        o_lut_rd_valid  ,
  
     input  logic                                     	i_s_axis_tvalid,
     output logic                                     	o_s_axis_tready,
@@ -49,55 +64,52 @@ logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0] r1_s_axis_tdata;
 logic [PIXEL_AXIS_USER_WIDTH-1:0]         r1_s_axis_tuser;
  
  
-logic [$clog2(GAIN_ARRY_NUM)-1:0]         gain_index   =0;   
+logic [15:0]                              seq_gain       ;//gain at i_seq_idx (table) or i_dig_gain
+logic [15:0]                              r_gain       =0;//gain of the current frame, taken at SOF
 
 logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH+GAIN_WIDTH-1:0]         shifted_result;
-logic [GAIN_ARRY_NUM-1:0][15:0]			  r_i_dig_gain_array;
- 
-logic [15:0]                              seq_frame_cnt  ;
 
 assign o_s_axis_tready = i_m_axis_tready;
 
 // ============================================================================
-always @(posedge i_pixel_clk) begin
-    if ( i_seq_rst ) begin
-        gain_index <= 0;
-        seq_frame_cnt  <=  'd1  ;
+generate
+    if(GAIN_ARRY_NUM > 1) begin : GEN_GAIN_LUT
+        param_seq_lut #(
+            .SEQ_MAX          (GAIN_ARRY_NUM   ),
+            .DATA_WIDTH       (16              ),
+            .EN_FRAME_LUT     (0               )
+        )
+        u_gain_lut (
+            .i_sys_clk        (i_pixel_clk     ),
+            .i_sys_rst_n      (i_pixel_rst_n   ),
+            .i_lut_wr_en      (i_lut_wr_en     ),
+            .i_lut_wr_addr    (i_lut_wr_addr   ),
+            .i_lut_wr_din     (i_lut_wr_din    ),
+            .i_lut_rd_en_a    (i_lut_rd_en     ),
+            .i_lut_rd_addr_a  (i_lut_rd_addr   ),
+            .o_lut_rd_dout_a  (o_lut_rd_dout   ),
+            .o_lut_rd_valid_a (o_lut_rd_valid  ),
+            .i_lut_rd_en_b    (1'b1            ),
+            .i_lut_rd_addr_b  (32'({i_seq_idx, 2'b00})),//read all the time: the next frame's gain is ready before its SOF
+            .o_lut_rd_dout_b  (seq_gain        ),
+            .o_lut_rd_valid_b (                )
+        );
     end
-    else if (i_m_axis_tready) begin
-        if (i_s_axis_tvalid & i_s_axis_tuser[`SOF] & i_s_axis_tuser[`FIR_FRAME]) begin
-            gain_index <= 0;
-            seq_frame_cnt  <=  'd1  ;
-        end
-        else if (i_s_axis_tvalid && i_s_axis_tuser[`SOF]) begin
-
-            if ( seq_frame_cnt < i_frame_count[gain_index] ) begin
-                seq_frame_cnt  <=  seq_frame_cnt + 'd1  ;
-            end
-            else begin
-
-                seq_frame_cnt  <=  'd1  ;
-
-                if (gain_index == i_seq_num - 1) begin
-                    gain_index <= 0;
-                end
-                else begin
-                    gain_index <= gain_index + 1;
-                end
-            end
-
-        end
+    else begin : GEN_GAIN_IN
+        assign seq_gain       = i_dig_gain;
+        assign o_lut_rd_dout  = '0;
+        assign o_lut_rd_valid = 1'b0;
     end
-end
+endgenerate
 
-  always @ (posedge i_pixel_clk) begin 
+  always @ (posedge i_pixel_clk) begin
         if (`i_sof & `i_pixel_valid)
-		 r_i_dig_gain_array <= i_dig_gain_array;
+            r_gain <= seq_gain;
   end
 
 // ============================================================================
 
-  assign temp_ratio = r_i_dig_gain_array[gain_index];
+  assign temp_ratio = r_gain;
  
 
 // ============================================================================

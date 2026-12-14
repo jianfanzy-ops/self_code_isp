@@ -12,26 +12,24 @@
 //2023/8/29            v1.0     :     File Created                     zhouyang   
 //2025/4/9             v2.0	    :     change to axi_stream interface   zhouyang
 //2026/12/11            v2.1     :     i_seq_num [$clog2(SEQ_MAX_NUM):0], holds SEQ_MAX_NUM when it is a power of 2
+//2026/12/14            v3.0     :     ratios of the current group from the top (tables in bayer_white_balance_top), sequence
+//                                     counting moved to the top: i_seq_rst / i_seq_num / i_frame_count / SEQ_MAX_NUM removed
 module bayer_white_balance_transformation #(
      parameter    DEVICE_VENDOR          = "Xilinx"     ,//Anlu,Altera,Xilinx
      parameter    DEVICE_SERIES          = "artixuplus" ,//artixuplus
    	 parameter    PIXEL_WIDTH            = 10	,
      parameter    PIXEL_TAP_NUM          = 1 	,  
      parameter    PIXEL_AXIS_USER_WIDTH  = 4	,
-	 parameter    DECIMALS_WIDTH         = 8    ,
-	 parameter    SEQ_MAX_NUM            = 8      
+	 parameter    DECIMALS_WIDTH         = 8      
 )
 (
      input                                                   i_pixel_clk           ,
 	 input                                                   i_pixel_rst_n         , 
 	 input                                                   i_transform_en        ,
-     input                                                   i_seq_rst             ,
-	 input  [$clog2(SEQ_MAX_NUM):0]						 i_seq_num			   ,
-     input  [SEQ_MAX_NUM-1:0][15:0]                          i_frame_count         ,
 	 input  [1 :0]                                           i_bayer_mode          , //0: rggb 1: grbg 2: bggr 3: gbrg
-     input  [SEQ_MAX_NUM-1:0][15:0]                      	 i_balance_ratio_r     , 
-     input  [SEQ_MAX_NUM-1:0][15:0]                      	 i_balance_ratio_g     , 
-     input  [SEQ_MAX_NUM-1:0][15:0]                      	 i_balance_ratio_b     , 
+     input  [15:0]                                           i_balance_ratio_r     ,//ratios of the next frame's group, taken at SOF
+     input  [15:0]                                           i_balance_ratio_g     ,
+     input  [15:0]                                           i_balance_ratio_b     ,
      input  logic                                            i_s_axis_tvalid  	   , 
      output logic                                            o_s_axis_tready  	   , 
      input  logic [PIXEL_TAP_NUM-1:0] [PIXEL_WIDTH-1:0]      i_s_axis_tdata   	   , 
@@ -63,13 +61,9 @@ module bayer_white_balance_transformation #(
   logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0] r1_s_axis_tdata ;   
   logic [PIXEL_AXIS_USER_WIDTH-1:0]          r1_s_axis_tuser ;
 
-  logic [SEQ_MAX_NUM-1:0][15:0]            	 balance_ratio_r=0;
-  logic [SEQ_MAX_NUM-1:0][15:0]            	 balance_ratio_g=0;
-  logic [SEQ_MAX_NUM-1:0][15:0]            	 balance_ratio_b=0;
-
-  logic [$clog2(SEQ_MAX_NUM)-1:0]            seq_index   =0; 
-
-  logic [15:0]                              seq_frame_cnt  ;
+  logic [15:0]                               balance_ratio_r=0;
+  logic [15:0]                               balance_ratio_g=0;
+  logic [15:0]                               balance_ratio_b=0;
 
   assign o_s_axis_tready = i_m_axis_tready;
   
@@ -95,47 +89,17 @@ module bayer_white_balance_transformation #(
 		end	 
   end   
   
-always @(posedge i_pixel_clk) begin
-    if ( i_seq_rst ) begin
-        seq_index <= 0;
-        seq_frame_cnt  <=  'd1  ;
-    end
-    else if (i_m_axis_tready) begin
-        if ( `i_sof && i_s_axis_tuser[`FIR_FRAME]) begin
-            seq_index <= 0;
-            seq_frame_cnt  <=  'd1  ;
-        end 
-        else if (o_m_axis_tvalid && `o_eof) begin
-
-            if ( seq_frame_cnt < i_frame_count[seq_index] ) begin
-                seq_frame_cnt  <=  seq_frame_cnt + 'd1  ;
-            end
-            else begin
-
-                seq_frame_cnt  <=  'd1  ;
-                
-                if (seq_index == i_seq_num - 1) begin
-                    seq_index <= 0;
-                end
-                else begin
-                    seq_index <= seq_index + 1;
-                end                
-            end
-        end
-    end
-end
-  
 ////0: rggb 1: grbg 2: bggr 3: gbrg  
 generate 
 if(PIXEL_TAP_NUM > 1) begin 
   always @ (posedge i_pixel_clk) begin
          if(i_m_axis_tready) begin
           case(i_bayer_mode)
-                       0: temp_ratio <= y_status ? {(PIXEL_TAP_NUM>>1){balance_ratio_b[seq_index],balance_ratio_g[seq_index]}} : {(PIXEL_TAP_NUM>>1){balance_ratio_g[seq_index],balance_ratio_r[seq_index]}};
-                       1: temp_ratio <= y_status ? {(PIXEL_TAP_NUM>>1){balance_ratio_g[seq_index],balance_ratio_b[seq_index]}} : {(PIXEL_TAP_NUM>>1){balance_ratio_r[seq_index],balance_ratio_g[seq_index]}};
-                       2: temp_ratio <= y_status ? {(PIXEL_TAP_NUM>>1){balance_ratio_r[seq_index],balance_ratio_g[seq_index]}} : {(PIXEL_TAP_NUM>>1){balance_ratio_g[seq_index],balance_ratio_b[seq_index]}};
-                       3: temp_ratio <= y_status ? {(PIXEL_TAP_NUM>>1){balance_ratio_g[seq_index],balance_ratio_r[seq_index]}} : {(PIXEL_TAP_NUM>>1){balance_ratio_b[seq_index],balance_ratio_g[seq_index]}};
-                 default: temp_ratio <= y_status ? {(PIXEL_TAP_NUM>>1){balance_ratio_b[seq_index],balance_ratio_g[seq_index]}} : {(PIXEL_TAP_NUM>>1){balance_ratio_g[seq_index],balance_ratio_r[seq_index]}};
+                       0: temp_ratio <= y_status ? {(PIXEL_TAP_NUM>>1){balance_ratio_b,balance_ratio_g}} : {(PIXEL_TAP_NUM>>1){balance_ratio_g,balance_ratio_r}};
+                       1: temp_ratio <= y_status ? {(PIXEL_TAP_NUM>>1){balance_ratio_g,balance_ratio_b}} : {(PIXEL_TAP_NUM>>1){balance_ratio_r,balance_ratio_g}};
+                       2: temp_ratio <= y_status ? {(PIXEL_TAP_NUM>>1){balance_ratio_r,balance_ratio_g}} : {(PIXEL_TAP_NUM>>1){balance_ratio_g,balance_ratio_b}};
+                       3: temp_ratio <= y_status ? {(PIXEL_TAP_NUM>>1){balance_ratio_g,balance_ratio_r}} : {(PIXEL_TAP_NUM>>1){balance_ratio_b,balance_ratio_g}};
+                 default: temp_ratio <= y_status ? {(PIXEL_TAP_NUM>>1){balance_ratio_b,balance_ratio_g}} : {(PIXEL_TAP_NUM>>1){balance_ratio_g,balance_ratio_r}};
           endcase
          end
   end

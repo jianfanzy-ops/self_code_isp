@@ -786,6 +786,7 @@ module tb_isp_color_top #(
                 REGISTER_WR(ISP_REGA_by_wb_balance_ratio_r+g*'h10 , 4096);
                 REGISTER_WR(ISP_REGA_by_wb_balance_ratio_g+g*'h10 , 4096);
                 REGISTER_WR(ISP_REGA_by_wb_balance_ratio_b+g*'h10 , 4096);
+                REGISTER_WR(ISP_REGA_by_wb_transform_en           , 2'b10);//commit group g
             end
             REGISTER_WR(ISP_REGA_by_wb_bayer_mode                 , 0   );//0: rggb 1: grbg 2: bggr 3: gbrg
             REGISTER_WR(ISP_REGA_by_wb_threshold_value_min        , 0   );

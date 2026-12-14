@@ -28,6 +28,8 @@
 //                                  mono test pattern a PIXEL_WIDTH-bit ramp
 //2026/12/14           v2.4     :   instantiate demosaic_bilinear_interpolation in EN_RGB_DMS (DMS_PIXEL_WIDTH=8), RGB8/BGR8 selected by by_rgb_type
 //2026/12/14           v2.5     :   demosaic Bayer format follows the horizontal flip (by_reverse_x_en)
+//2026/12/14           v2.6     :   DG gains, WB ratios and frame counts in param_seq_lut tables (were register arrays),
+//                                  sequence index made here at the SOF into DG, WB ratios committed per group by update_en
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -418,7 +420,6 @@ module isp_color_top #(
   logic                                       	by_dg_tready;
 	
   logic										  	by_dg_gain_en=0;
-  logic [SEQ_MAX_NUM-1:0][15:0]	  			  	by_dg_gain   =0;	
 	
 	
   //EN_BAYER_WB	
@@ -444,13 +445,7 @@ module isp_color_top #(
   logic [9:0][31:0]                         	by_wb_num_too_dark              ;
   logic [9:0][31:0]                         	by_wb_num_too_bright            ;
   logic                                       	by_wb_transform_en              ;
-  logic [SEQ_MAX_NUM-1:0][15:0]               	by_wb_balance_ratio_r         =0;
-  logic [SEQ_MAX_NUM-1:0][15:0]               	by_wb_balance_ratio_g         =0;
-  logic [SEQ_MAX_NUM-1:0][15:0]               	by_wb_balance_ratio_b         =0;
   logic                                       	by_wb_balance_ratio_update_en =0;
-  logic [SEQ_MAX_NUM-1:0][15:0]            	  	upd_by_wb_balance_ratio_r     =0;
-  logic [SEQ_MAX_NUM-1:0][15:0]            	  	upd_by_wb_balance_ratio_g     =0;
-  logic [SEQ_MAX_NUM-1:0][15:0]            	  	upd_by_wb_balance_ratio_b     =0;
 	
 	
   //EN_BAYER_CCM 	
@@ -611,7 +606,105 @@ module isp_color_top #(
   logic [2:0][PIXEL_TAP_NUM-1:0] [PIXEL_WIDTH-1:0] out_csc_tdata ; 
   logic [PIXEL_AXIS_USER_WIDTH-1:0]                out_csc_tuser ;
   
-  logic [SEQ_MAX_NUM-1:0][15:0]	seq_frame_num={SEQ_MAX_NUM{16'd1}};
+  //parameter sequence: DG gain / WB ratio / frame count tables in param_seq_lut, group advanced at the SOF into DG
+  localparam SEQ_IDX_WIDTH = (SEQ_MAX_NUM > 1) ? $clog2(SEQ_MAX_NUM) : 1;
+
+  logic                                       seq_sof                  ;//SOF handshake at the DG input (by_nr = by_dg when DG is off)
+  logic                                       seq_restart          = 1 ;//next frame starts again from group 0
+  logic [SEQ_IDX_WIDTH-1:0]                   seq_idx              = 0 ;//group of the current frame
+  logic [15:0]                                seq_frame_cnt        = 0 ;//frames of seq_idx started, the current one included
+  logic [SEQ_IDX_WIDTH-1:0]                   seq_idx_nxt              ;//group of the next frame
+  logic [15:0]                                seq_frame_cnt_nxt        ;
+  logic [15:0]                                seq_frame_num            ;//frame count of seq_idx, from the frame table
+  logic [SEQ_IDX_WIDTH-1:0]                   dg_seq_idx               ;
+  logic [SEQ_IDX_WIDTH-1:0]                   wb_seq_idx               ;
+
+  logic                                       dg_tab_wr_hit            ;
+  logic                                       wb_tab_wr_hit            ;
+  logic                                       frm_tab_wr_hit           ;
+  logic                                       dg_tab_rd_hit            ;
+  logic                                       wb_tab_rd_hit            ;
+  logic                                       frm_tab_rd_hit           ;
+  logic                                       seq_tab_rd_hit           ;//read answered by a table, rvalid later
+
+  logic                                       dg_gain_lut_wr_en     =0 ;
+  logic [31:0]                                dg_gain_lut_wr_addr   =0 ;
+  logic [31:0]                                dg_gain_lut_wr_din    =0 ;
+  logic                                       dg_gain_lut_rd_en     =0 ;
+  logic [31:0]                                dg_gain_lut_rd_addr   =0 ;
+  logic [31:0]                                dg_gain_lut_rd_dout      ;
+  logic                                       dg_gain_lut_rd_valid     ;
+
+  logic                                       wb_ratio_lut_wr_en    =0 ;
+  logic [31:0]                                wb_ratio_lut_wr_addr  =0 ;
+  logic [31:0]                                wb_ratio_lut_wr_din   =0 ;
+  logic                                       wb_ratio_lut_rd_en    =0 ;
+  logic [31:0]                                wb_ratio_lut_rd_addr  =0 ;
+  logic [31:0]                                wb_ratio_lut_rd_dout     ;
+  logic                                       wb_ratio_lut_rd_valid    ;
+
+  logic                                       seq_frame_lut_wr_en   =0 ;
+  logic [31:0]                                seq_frame_lut_wr_addr =0 ;
+  logic [31:0]                                seq_frame_lut_wr_din  =0 ;
+  logic                                       seq_frame_lut_rd_en   =0 ;
+  logic [31:0]                                seq_frame_lut_rd_addr =0 ;
+  logic [31:0]                                seq_frame_lut_rd_dout    ;
+  logic                                       seq_frame_lut_rd_valid   ;
+
+  //table address ranges: DG coe0 + i*4, WB ratio_r + i*0x10 (r / g / b / unused), frame num coe0 + i*4
+  assign dg_tab_wr_hit  = EN_BAYER_DG && (i_s_axilite_awaddr >= ISP_REGA_by_dig_coe0) &&
+                          (i_s_axilite_awaddr < ISP_REGA_by_dig_coe0 + SEQ_MAX_NUM*4);
+  assign wb_tab_wr_hit  = EN_BAYER_WB && (i_s_axilite_awaddr >= ISP_REGA_by_wb_balance_ratio_r) &&
+                          (i_s_axilite_awaddr < ISP_REGA_by_wb_balance_ratio_r + SEQ_MAX_NUM*'h10);
+  assign frm_tab_wr_hit = (EN_BAYER_DG || EN_BAYER_WB) && (i_s_axilite_awaddr >= ISP_REGA_by_seq_frame_num_coe0) &&
+                          (i_s_axilite_awaddr < ISP_REGA_by_seq_frame_num_coe0 + SEQ_MAX_NUM*4);
+  assign dg_tab_rd_hit  = EN_BAYER_DG && (i_s_axilite_araddr >= ISP_REGA_by_dig_coe0) &&
+                          (i_s_axilite_araddr < ISP_REGA_by_dig_coe0 + SEQ_MAX_NUM*4);
+  assign wb_tab_rd_hit  = EN_BAYER_WB && (i_s_axilite_araddr >= ISP_REGA_by_wb_balance_ratio_r) &&
+                          (i_s_axilite_araddr < ISP_REGA_by_wb_balance_ratio_r + SEQ_MAX_NUM*'h10);
+  assign frm_tab_rd_hit = (EN_BAYER_DG || EN_BAYER_WB) && (i_s_axilite_araddr >= ISP_REGA_by_seq_frame_num_coe0) &&
+                          (i_s_axilite_araddr < ISP_REGA_by_seq_frame_num_coe0 + SEQ_MAX_NUM*4);
+  assign seq_tab_rd_hit = dg_tab_rd_hit | wb_tab_rd_hit | frm_tab_rd_hit;
+
+  assign seq_sof = by_nr_tvalid & by_nr_tready & by_nr_tuser[`SOF];
+
+  //restart from group 0 after reset, i_seq_rst or the end of i_first_frame_flag
+  always @ (posedge i_pixel_clk) begin
+         if(!i_pixel_rst_n | seq_rst | first_frame_flag_neg)
+             seq_restart <= 1'b1;
+    else if(seq_sof)
+             seq_restart <= 1'b0;
+  end
+
+  always_comb begin
+         if(seq_restart) begin
+             seq_idx_nxt       = '0;
+             seq_frame_cnt_nxt = 16'd1;
+         end
+    else if(seq_frame_cnt < seq_frame_num) begin
+             seq_idx_nxt       = seq_idx;
+             seq_frame_cnt_nxt = seq_frame_cnt + 16'd1;
+         end
+    else begin
+             seq_idx_nxt       = (seq_idx + 1 >= seq_num) ? '0 : seq_idx + 1'b1;
+             seq_frame_cnt_nxt = 16'd1;
+         end
+  end
+
+  always @ (posedge i_pixel_clk) begin
+         if(!i_pixel_rst_n) begin
+             seq_idx       <= '0;
+             seq_frame_cnt <= 16'd0;
+         end
+    else if(seq_sof) begin
+             seq_idx       <= seq_idx_nxt;
+             seq_frame_cnt <= seq_frame_cnt_nxt;
+         end
+  end
+
+  //DG takes its gain at seq_sof: read the next group ahead; WB takes its ratios later, at its own SOF
+  assign dg_seq_idx = seq_idx_nxt;
+  assign wb_seq_idx = (EN_BAYER_DG && !seq_sof) ? seq_idx : seq_idx_nxt;
  
  
 generate
@@ -657,11 +750,16 @@ u_dig_gain_cbg
 (
     .i_pixel_clk			(i_pixel_clk			),
     .i_pixel_rst_n			(i_pixel_rst_n			),
-    .i_seq_rst              (1'b0                   ),//one gain, no sequence
-	.i_seq_num				(8'd1					),
-    .i_frame_count          (16'd1                  ),
     .i_enable				(by_cbg_gain_en			),        
-    .i_dig_gain_array		(by_cbg_gain			),  
+    .i_dig_gain             (by_cbg_gain            ),
+    .i_seq_idx              (1'b0                   ),//one gain, no sequence
+    .i_lut_wr_en            (1'b0                   ),
+    .i_lut_wr_addr          (32'd0                  ),
+    .i_lut_wr_din           (32'd0                  ),
+    .i_lut_rd_en            (1'b0                   ),
+    .i_lut_rd_addr          (32'd0                  ),
+    .o_lut_rd_dout          (                       ),
+    .o_lut_rd_valid         (                       ),
     .i_s_axis_tvalid		(by_stc_tvalid			),
     .o_s_axis_tready		(by_stc_tready			),
     .i_s_axis_tdata			(by_stc_tdata			),
@@ -965,6 +1063,38 @@ end else begin
 
 end  	
 
+if((EN_BAYER_DG || EN_BAYER_WB) && SEQ_MAX_NUM < 2) begin : CHK_SEQ_MAX_NUM
+    $error("SEQ_MAX_NUM = %0d: the DG / WB tables need SEQ_MAX_NUM >= 2", SEQ_MAX_NUM);
+end
+
+//frame count table: frame section of param_seq_lut (default 1), host offset + SEQ_MAX_NUM*4
+if(EN_BAYER_DG || EN_BAYER_WB) begin : MD_SEQ_FRAME_LUT
+param_seq_lut #(
+    .SEQ_MAX                (SEQ_MAX_NUM            ),
+    .DATA_WIDTH             (16                     ),
+    .EN_FRAME_LUT           (1                      )
+)
+u_seq_frame_lut
+(
+    .i_sys_clk              (i_pixel_clk            ),
+    .i_sys_rst_n            (i_pixel_rst_n          ),
+    .i_lut_wr_en            (seq_frame_lut_wr_en    ),
+    .i_lut_wr_addr          (seq_frame_lut_wr_addr  ),
+    .i_lut_wr_din           (seq_frame_lut_wr_din   ),
+    .i_lut_rd_en_a          (seq_frame_lut_rd_en    ),
+    .i_lut_rd_addr_a        (seq_frame_lut_rd_addr  ),
+    .o_lut_rd_dout_a        (seq_frame_lut_rd_dout  ),
+    .o_lut_rd_valid_a       (seq_frame_lut_rd_valid ),
+    .i_lut_rd_en_b          (1'b1                   ),
+    .i_lut_rd_addr_b        (32'(SEQ_MAX_NUM*4) + 32'({seq_idx, 2'b00})),
+    .o_lut_rd_dout_b        (seq_frame_num          ),
+    .o_lut_rd_valid_b       (                       )
+);
+end else begin
+  assign seq_frame_num          = 16'd1;
+  assign seq_frame_lut_rd_dout  = '0;
+  assign seq_frame_lut_rd_valid = 1'b0;
+end
 if(EN_BAYER_DG) begin : MD_BAYER_DG
 
 dig_gain #(
@@ -980,11 +1110,16 @@ u_dig_gain
 (
     .i_pixel_clk			(i_pixel_clk			),
     .i_pixel_rst_n			(i_pixel_rst_n			),
-    .i_seq_rst              (seq_rst                ),
-	.i_seq_num				(seq_num				),
-    .i_frame_count          (seq_frame_num          ),
     .i_enable				(by_dg_gain_en			),        
-    .i_dig_gain_array		(by_dg_gain				),  
+    .i_dig_gain             (16'd0                  ),//gains from the table
+    .i_seq_idx              (dg_seq_idx             ),
+    .i_lut_wr_en            (dg_gain_lut_wr_en      ),
+    .i_lut_wr_addr          (dg_gain_lut_wr_addr    ),
+    .i_lut_wr_din           (dg_gain_lut_wr_din     ),
+    .i_lut_rd_en            (dg_gain_lut_rd_en      ),
+    .i_lut_rd_addr          (dg_gain_lut_rd_addr    ),
+    .o_lut_rd_dout          (dg_gain_lut_rd_dout    ),
+    .o_lut_rd_valid         (dg_gain_lut_rd_valid   ),
     .i_s_axis_tvalid		(by_nr_tvalid			),
     .o_s_axis_tready		(by_nr_tready			),
     .i_s_axis_tdata			(by_nr_tdata			),
@@ -997,6 +1132,8 @@ u_dig_gain
 
 
 end else begin 
+  assign dg_gain_lut_rd_dout  = '0;
+  assign dg_gain_lut_rd_valid = 1'b0;
   assign by_dg_tvalid 	= by_nr_tvalid;
   assign by_dg_tdata  	= by_nr_tdata ;	 
   assign by_dg_tuser  	= by_nr_tuser ;
@@ -1024,9 +1161,7 @@ u_bayer_white_balance_top
 (  
      .i_pixel_clk	               (i_pixel_clk	                     ),//    
      .i_pixel_rst_n                (i_pixel_rst_n                    ),//
-     .i_seq_rst                    (seq_rst                          ),
-	 .i_seq_num					   (seq_num							 ),
-     .i_frame_count                (seq_frame_num                    ),
+     .i_seq_idx                    (wb_seq_idx                       ),
      .i_wb_update_out              (by_wb_wb_update_out              ),	 
 	 .i_bayer_mode                 (by_wb_bayer_mode                 ),//0: rggb 1: grbg 2: bggr 3: gbrg
 	 .i_threshold_value_min        (by_wb_threshold_value_min        ),// 
@@ -1046,9 +1181,14 @@ u_bayer_white_balance_top
      .o_num_too_bright             (by_wb_num_too_bright             ),
 	 .o_num_valid                  (by_wb_num_valid                  ),	  
 	 .i_transform_en               (by_wb_transform_en               ),
-     .i_balance_ratio_r            (upd_by_wb_balance_ratio_r        ), 
-     .i_balance_ratio_g            (upd_by_wb_balance_ratio_g        ), 
-     .i_balance_ratio_b            (upd_by_wb_balance_ratio_b        ), 
+     .i_ratio_update               (by_wb_balance_ratio_update_en    ),
+     .i_lut_wr_en                  (wb_ratio_lut_wr_en               ),
+     .i_lut_wr_addr                (wb_ratio_lut_wr_addr             ),
+     .i_lut_wr_din                 (wb_ratio_lut_wr_din              ),
+     .i_lut_rd_en                  (wb_ratio_lut_rd_en               ),
+     .i_lut_rd_addr                (wb_ratio_lut_rd_addr             ),
+     .o_lut_rd_dout                (wb_ratio_lut_rd_dout             ),
+     .o_lut_rd_valid               (wb_ratio_lut_rd_valid            ),
      .i_s_axis_tvalid  	           (by_dg_tvalid  	                 ), 
      .o_s_axis_tready  	           (by_dg_tready					 ), 
      .i_s_axis_tdata   	           (by_dg_tdata   	                 ), 
@@ -1060,6 +1200,8 @@ u_bayer_white_balance_top
 );
  
 end else begin 
+  assign wb_ratio_lut_rd_dout  = '0;
+  assign wb_ratio_lut_rd_valid = 1'b0;
   assign by_wb_tvalid = by_dg_tvalid;
   assign by_wb_tdata  = by_dg_tdata ;	 
   assign by_wb_tuser  = by_dg_tuser ;
@@ -1658,16 +1800,6 @@ endgenerate
                  default : ;                                           
   			endcase
 			
-            for(int i=0;i<SEQ_MAX_NUM;i++) begin
-				case(i_s_axilite_awaddr)
-					ISP_REGA_by_seq_frame_num_coe0 + i*4	: 					seq_frame_num		 [i] <= i_s_axilite_wdata;
-					ISP_REGA_by_wb_balance_ratio_r + i*'h10 : if(EN_BAYER_WB)	by_wb_balance_ratio_r[i] <= i_s_axilite_wdata;
-					ISP_REGA_by_wb_balance_ratio_g + i*'h10 : if(EN_BAYER_WB)	by_wb_balance_ratio_g[i] <= i_s_axilite_wdata;
-					ISP_REGA_by_wb_balance_ratio_b + i*'h10 : if(EN_BAYER_WB)	by_wb_balance_ratio_b[i] <= i_s_axilite_wdata;
-					ISP_REGA_by_dig_coe0 + i*4				: if(EN_BAYER_DG)	by_dg_gain			 [i] <= i_s_axilite_wdata;
-					default : ;
-				endcase 
-			end
          end
 			 
 			
@@ -1692,14 +1824,6 @@ endgenerate
 		     by_pffc_sta_start	<= 0; 
 		end
   end 
-  
-  always @ (posedge i_pixel_clk) begin 
-		 if(EN_BAYER_WB & by_wb_balance_ratio_update_en) begin 
-			 upd_by_wb_balance_ratio_r <= by_wb_balance_ratio_r;
-			 upd_by_wb_balance_ratio_g <= by_wb_balance_ratio_g;
-			 upd_by_wb_balance_ratio_b <= by_wb_balance_ratio_b;
-		 end	
-  end
 
 			
   always @ (posedge i_pixel_clk) begin
@@ -1748,6 +1872,12 @@ endgenerate
 	         o_s_axilite_rdata <= by_lffc_lut_rd_dout;
     else if(by_dpc_lut_rd_valid)    		
 	         o_s_axilite_rdata <= by_dpc_lut_rd_dout; 
+    else if(dg_gain_lut_rd_valid)
+             o_s_axilite_rdata <= dg_gain_lut_rd_dout;
+    else if(wb_ratio_lut_rd_valid)
+             o_s_axilite_rdata <= wb_ratio_lut_rd_dout;
+    else if(seq_frame_lut_rd_valid)
+             o_s_axilite_rdata <= seq_frame_lut_rd_dout;
     else if(o_s_axilite_arready && i_s_axilite_arvalid && s_axilite_araddr < ISP_REGA_by_gmc_LUT_START_ADDR)
     case(s_axilite_araddr)
 //EN_BAYER_CBG
@@ -1841,21 +1971,37 @@ endgenerate
 		 ISP_REGA_by_rgb_type						:						o_s_axilite_rdata <= by_rgb_type				;		 
   	endcase
 	
-	for(int i=0;i<SEQ_MAX_NUM;i++) begin
-		case(s_axilite_araddr)
-				ISP_REGA_by_seq_frame_num_coe0 + i*4	: 					o_s_axilite_rdata<= seq_frame_num		 [i];
-				ISP_REGA_by_wb_balance_ratio_r + i*'h10 : if(EN_BAYER_WB)	o_s_axilite_rdata<= by_wb_balance_ratio_r[i];
-				ISP_REGA_by_wb_balance_ratio_g + i*'h10 : if(EN_BAYER_WB)	o_s_axilite_rdata<= by_wb_balance_ratio_g[i];
-				ISP_REGA_by_wb_balance_ratio_b + i*'h10 : if(EN_BAYER_WB)	o_s_axilite_rdata<= by_wb_balance_ratio_b[i];
-				ISP_REGA_by_dig_coe0 + i*4				: if(EN_BAYER_DG)	o_s_axilite_rdata<= by_dg_gain			 [i]; 
-				default : ;
-		endcase 
-	end 	
 	 
 	  
   end		
 
   always @ (posedge i_pixel_clk) begin 	
+		if(i_s_axilite_wvalid && o_s_axilite_wready && dg_tab_wr_hit)
+		begin
+			dg_gain_lut_wr_en   <= 1'b1;
+			dg_gain_lut_wr_addr <= i_s_axilite_awaddr - ISP_REGA_by_dig_coe0;
+			dg_gain_lut_wr_din  <= i_s_axilite_wdata;
+		end else begin
+			dg_gain_lut_wr_en   <= 1'b0;
+		end
+
+		if(i_s_axilite_wvalid && o_s_axilite_wready && wb_tab_wr_hit)
+		begin
+			wb_ratio_lut_wr_en   <= 1'b1;
+			wb_ratio_lut_wr_addr <= i_s_axilite_awaddr - ISP_REGA_by_wb_balance_ratio_r;
+			wb_ratio_lut_wr_din  <= i_s_axilite_wdata;
+		end else begin
+			wb_ratio_lut_wr_en   <= 1'b0;
+		end
+
+		if(i_s_axilite_wvalid && o_s_axilite_wready && frm_tab_wr_hit)
+		begin
+			seq_frame_lut_wr_en   <= 1'b1;
+			seq_frame_lut_wr_addr <= i_s_axilite_awaddr - ISP_REGA_by_seq_frame_num_coe0 + SEQ_MAX_NUM*4;
+			seq_frame_lut_wr_din  <= i_s_axilite_wdata;
+		end else begin
+			seq_frame_lut_wr_en   <= 1'b0;
+		end
 		if(i_s_axilite_wvalid && o_s_axilite_wready && EN_BAYER_GMC &&
 			i_s_axilite_awaddr >= ISP_REGA_by_gmc_LUT_START_ADDR &&
 			i_s_axilite_awaddr  < ISP_REGA_by_lut_LUT_START_ADDR)
@@ -1936,6 +2082,32 @@ endgenerate
  
 			
   always @ (posedge i_pixel_clk) begin  	
+		if(o_s_axilite_arready && i_s_axilite_arvalid && dg_tab_rd_hit)
+		begin
+			dg_gain_lut_rd_en    <= 1'b1;
+			dg_gain_lut_rd_addr  <= i_s_axilite_araddr - ISP_REGA_by_dig_coe0;
+		end else begin
+			dg_gain_lut_rd_en    <= 0;
+			dg_gain_lut_rd_addr  <= 0;
+		end
+
+		if(o_s_axilite_arready && i_s_axilite_arvalid && wb_tab_rd_hit)
+		begin
+			wb_ratio_lut_rd_en   <= 1'b1;
+			wb_ratio_lut_rd_addr <= i_s_axilite_araddr - ISP_REGA_by_wb_balance_ratio_r;
+		end else begin
+			wb_ratio_lut_rd_en   <= 0;
+			wb_ratio_lut_rd_addr <= 0;
+		end
+
+		if(o_s_axilite_arready && i_s_axilite_arvalid && frm_tab_rd_hit)
+		begin
+			seq_frame_lut_rd_en   <= 1'b1;
+			seq_frame_lut_rd_addr <= i_s_axilite_araddr - ISP_REGA_by_seq_frame_num_coe0 + SEQ_MAX_NUM*4;
+		end else begin
+			seq_frame_lut_rd_en   <= 0;
+			seq_frame_lut_rd_addr <= 0;
+		end
     	if(o_s_axilite_arready&& i_s_axilite_arvalid &&
     	   i_s_axilite_araddr >= ISP_REGA_by_gmc_LUT_START_ADDR &&
            i_s_axilite_araddr  < ISP_REGA_by_lut_LUT_START_ADDR)
@@ -2062,7 +2234,9 @@ endgenerate
 	         o_s_axilite_rvalid <= 1'b1;
     else if(by_dpc_lut_rd_valid)
 	         o_s_axilite_rvalid <= 1'b1;
-    else if(i_s_axilite_arvalid && o_s_axilite_arready && i_s_axilite_araddr < ISP_REGA_by_gmc_LUT_START_ADDR)
+    else if(dg_gain_lut_rd_valid | wb_ratio_lut_rd_valid | seq_frame_lut_rd_valid)
+             o_s_axilite_rvalid <= 1'b1;
+    else if(i_s_axilite_arvalid && o_s_axilite_arready && i_s_axilite_araddr < ISP_REGA_by_gmc_LUT_START_ADDR && !seq_tab_rd_hit)
 	         o_s_axilite_rvalid <= 1'b1;	
     else if(i_s_axilite_arvalid && o_s_axilite_arready && i_s_axilite_araddr >= ISP_REGA_END_ADDR)
 	         o_s_axilite_rvalid <= 1'b1;			 
