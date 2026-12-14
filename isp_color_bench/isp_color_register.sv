@@ -1,5 +1,6 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_001A;//param_seq_lut的IDX_W改为模块内部localparam
+  parameter ISP_VERSION_NUMBER = 32'h0000_001B;//降噪寄存器移到0x1100段（filter_sel 0x1100、sp_weight 0x1104、medf_mode 0x1108），0x700~0x7CF留给白平衡比值第19~31组
+//0x0000_001A：param_seq_lut的IDX_W改为模块内部localparam
 //0x0000_0019：新增param_seq_lut（序列化参数表，分布式RAM）：DATA_WIDTH参数化，EN_FRAME_LUT条件编译帧数表；顶层尚未例化
 //0x0000_0018：去马赛克的Bayer格式随水平翻转修正（by_reverse_x_en=1时RGGB<->GRBG、BGGR<->GBRG）
 //0x0000_0017：双线性去马赛克增加DMS_PIXEL_WIDTH=8按高8位插值节省资源（i_demosaic_en=0时保持全PIXEL_WIDTH旁路）；顶层EN_RGB_DMS预留位例化并按by_rgb_type适配RGB8/BGR8输出
@@ -53,7 +54,7 @@
   parameter ISP_REGA_by_lf_ffc_block_size	    = 32'h0000_043C; 
  
   
-//EN_WB      0x00_0500 >>>>  0x00_06FF 
+//EN_WB      0x00_0500 >>>>  0x00_07FF //0x700 ~ 0x7FF: balance ratio groups 19 ~ 31 (SEQ_MAX_NUM = 32)
 
   parameter ISP_REGA_by_wb_wb_update_out              = 32'h0000_0500;
   parameter ISP_REGA_by_wb_bayer_mode                 = 32'h0000_0504;
@@ -110,10 +111,6 @@
   parameter ISP_REGA_by_wb_balance_ratio_b            = 32'h0000_05D8;//ISP_REGA_by_wb_balance_ratio_b+i*0x10
                                     
 									
-//EN_BAYER_NR  0x00_0700 >>>>  0x00_07FF                     
-  parameter ISP_REGA_by_filter_sel              = 32'h0000_0700;
-  parameter ISP_REGA_by_sp_weight               = 32'h0000_0704;
-  parameter ISP_REGA_by_medf_mode               = 32'h0000_0708;//median filter 0:3x3 1:"+"
 											             
 //EN_BAYER_ROI      0x00_0800 >>>>  0x00_08FF                     
   parameter ISP_REGA_by_roi_width               = 32'h0000_0800;
@@ -164,6 +161,11 @@
 //Demosaic	0x00_1000 >>>>  0x00_10FF 
   parameter ISP_REGA_by_dms_en					= 32'h0000_1000;//0:disable 1:Enable, test pattern 0:Mono8 1:RGB8
   parameter ISP_REGA_by_rgb_type				= 32'h0000_1004;//0:RGB8 1:BGR8  
+
+//EN_BAYER_NR  0x00_1100 >>>>  0x00_11FF //moved from 0x700 (taken by the balance ratio table)
+  parameter ISP_REGA_by_filter_sel              = 32'h0000_1100;
+  parameter ISP_REGA_by_sp_weight               = 32'h0000_1104;
+  parameter ISP_REGA_by_medf_mode               = 32'h0000_1108;//median filter 0:3x3 1:"+"
 
 //PARAMETER SEQ_FRAME_NUM      0x00_F000 >>>>  0x00_FFFF 
   parameter ISP_REGA_by_seq_frame_num_coe0		= 32'h0000_F000;//ISP_REGA_by_seq_frame_num_coe0+i*4    
