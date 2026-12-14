@@ -73,8 +73,10 @@ isp_color_top #(
     //EN_BAYER_BC
     .BC_WIDTH                     (7                                       ),
     .BC_DECIMAL_WIDTH             (5                                       ),
-    //RGB / YUV / output stages, not used yet
+    //EN_RGB_DMS
     .EN_RGB_DMS                   (0                                       ),
+    .DMS_PIXEL_WIDTH              (8                                       ),//bits per channel for demosaic interpolation
+    //RGB / YUV / output stages, not used yet
     .EN_RGB_CCM                   (0                                       ),
     .EN_RGB_LUT                   (0                                       ),
     .EN_YUV_R2Y                   (0                                       ),

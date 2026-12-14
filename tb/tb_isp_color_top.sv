@@ -83,6 +83,9 @@ module tb_isp_color_top #(
     parameter BIN_OR_DEC_MAX_MODE      = "4x4"  ,
     //EN_BAYER_WB
     parameter EN_BAYER_WB_STA          = 0      ,
+    //EN_RGB_DMS
+    parameter EN_RGB_DMS               = 0      ,
+    parameter DMS_PIXEL_WIDTH          = 8      ,
     //global
     parameter SEQ_MAX_NUM              = 32
 );
@@ -99,7 +102,7 @@ module tb_isp_color_top #(
     localparam CHANNEL_NUM   = 1;                            //isp_color_top takes one channel (gray / Bayer)
     localparam PIXEL_WIDTH   = CHANNEL_NUM*CHANNEL_WIDTH;
     localparam OUT_PIXEL_WIDTH = (PIXEL_WIDTH > 24) ? PIXEL_WIDTH : 24;//isp_color_top output: mono in the low PIXEL_WIDTH bits, RGB888 {R,G,B}
-    localparam OUT_RGB         = TSP_EN && TSP_FMT;          //RGB test pattern on the output, else mono
+    localparam OUT_RGB         = (TSP_EN || EN_RGB_DMS) && TSP_FMT;//RGB output (test pattern or demosaic), else mono
     localparam OUT_CHANNEL_NUM = OUT_RGB ? 3  : 1;
     localparam SAVE_PIX_WIDTH  = OUT_RGB ? 24 : PIXEL_WIDTH; //bits of a saved output pixel
 
@@ -420,6 +423,8 @@ module tb_isp_color_top #(
         .EN_BN                     (EN_BN                   ),
         .BIN_OR_DEC_MAX_MODE       (BIN_OR_DEC_MAX_MODE     ),
         .EN_BAYER_WB_STA           (EN_BAYER_WB_STA         ),
+        .EN_RGB_DMS                (EN_RGB_DMS              ),
+        .DMS_PIXEL_WIDTH           (DMS_PIXEL_WIDTH         ),
         .SEQ_MAX_NUM               (SEQ_MAX_NUM             ),
         .EN_TEST_PATTERN           (1                       ),//test pattern out when TSP_EN = 1
         .OUT_PIXEL_WIDTH           (OUT_PIXEL_WIDTH      )
@@ -831,8 +836,10 @@ module tb_isp_color_top #(
         REGISTER_WR(ISP_REGA_by_lut_en         , 1'b1  );
         REGISTER_WR(ISP_REGA_by_cbg_gain_en    , 1'b1  );
         REGISTER_WR(ISP_REGA_by_cbg_gain       , 8192  );
-        REGISTER_WR(ISP_REGA_by_dms_en         , TSP_FMT     );//test pattern format, fixed for the run
+        REGISTER_WR(ISP_REGA_by_dms_en         , TSP_FMT     );//demosaic / test pattern format, fixed for the run
         REGISTER_WR(ISP_REGA_by_rgb_type       , TSP_RGB_TYPE);
+        if(EN_RGB_DMS)
+            REGISTER_WR(ISP_REGA_by_wb_bayer_mode, `RGGB     );
         if(TB_CASE != "") begin                                  //case registers
             -> case_cfg_start;
             wait(case_cfg_done);

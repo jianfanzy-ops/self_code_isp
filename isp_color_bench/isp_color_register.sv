@@ -1,5 +1,6 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_0016;//增加双线性插值模块（zhangyichuan），输出数据流：{B,G,R}，{R,G,B}逻辑预留在243-251行；define_isp.sv增加3x3窗口位置宏M3X3_*
+  parameter ISP_VERSION_NUMBER = 32'h0000_0017;//双线性去马赛克增加DMS_PIXEL_WIDTH=8按高8位插值节省资源（i_demosaic_en=0时保持全PIXEL_WIDTH旁路）；顶层EN_RGB_DMS预留位例化并按by_rgb_type适配RGB8/BGR8输出
+//0x0000_0016：增加双线性插值模块（zhangyichuan），输出数据流：{B,G,R}，{R,G,B}逻辑预留在243-251行；define_isp.sv增加3x3窗口位置宏M3X3_*
 //0x0000_0015：代码规范：always_comb、for、always块补begin/end（去马赛克空壳、roi、合并抽点、水平翻转），逻辑不变
 //0x0000_0014：双线性去马赛克空壳输出24位：i_demosaic_en=1时{B,G,R}每通道取像素高8位，=0时Bayer旁路放低位
 //0x0000_0013：双线性去马赛克空壳去掉内部matrix_3x3_gen，输入像素或输入窗口中心复制到RGB三通道

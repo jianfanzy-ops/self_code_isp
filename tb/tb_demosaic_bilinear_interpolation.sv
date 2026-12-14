@@ -2,12 +2,13 @@
 `include "define_isp.sv"
 module tb_demosaic_bilinear_interpolation #(
     parameter        PIXEL_WIDTH           = 8                 , //
+    parameter        DMS_PIXEL_WIDTH       = 8                 , //bits per channel for demosaic interpolation
     parameter        PIXEL_TAP_NUM         = 2                 , //
     parameter        PIXEL_AXIS_USER_WIDTH = 4                 , //
-    parameter        EN_MATRIX_INPUT       = 0                 , //0:AXIS stream；1:MATRIX_3x3 stream
+    parameter        EN_MATRIX_INPUT       = 0                 , //0:AXIS stream; 1:MATRIX_3x3 stream
     parameter        SRC_SEL               = 0                 , //0: image pixels, 1: counter
     parameter [1:0]  BAYER_FORMAT          = 2'(`RGGB)         , //0:RGGB, 1:GRBG, 2:BGGR, 3:GBRG
-    parameter        FRAME_NUM             = 4                 , //
+    parameter        FRAME_NUM             = 5                 , //
     parameter        CONT_FRAME            = 1                 , //
     parameter        LINE_GAP              = 16                , //
     parameter        FRAME_GAP             = 64                , //
@@ -19,7 +20,7 @@ module tb_demosaic_bilinear_interpolation #(
 
     localparam int IN_CHANNEL_NUM  = 1;                          
     localparam int OUT_CHANNEL_NUM = 3;                          
-    localparam int OUT_PIXEL_WIDTH = OUT_CHANNEL_NUM * PIXEL_WIDTH;
+    localparam int OUT_PIXEL_WIDTH = OUT_CHANNEL_NUM * DMS_PIXEL_WIDTH;
 
     logic                                             pixel_clk            = 1'b0;
     logic                                             pixel_rst_n          = 1'b0;
@@ -104,9 +105,10 @@ module tb_demosaic_bilinear_interpolation #(
             assign ext_matrix_tuser  = '0;
         end
         else begin : gen_tb_matrix_in
-            assign dut_s_axis_tvalid = 1'b0;
+            assign dut_s_axis_tvalid = ext_matrix_tvalid;
+            assign ext_matrix_tready = dut_s_axis_tready;
             assign dut_s_axis_tdata  = '0;
-            assign dut_s_axis_tuser  = '0;
+            assign dut_s_axis_tuser  = ext_matrix_tuser;
 
             matrix_3x3_gen #(
                 .PIXEL_WIDTH           (PIXEL_WIDTH          ),
@@ -137,6 +139,7 @@ module tb_demosaic_bilinear_interpolation #(
     //--------------------------------------------------------------------------
     demosaic_bilinear_interpolation #(
         .PIXEL_WIDTH           (PIXEL_WIDTH          ),
+        .DMS_PIXEL_WIDTH       (DMS_PIXEL_WIDTH      ),
         .PIXEL_TAP_NUM         (PIXEL_TAP_NUM        ),
         .PIXEL_AXIS_USER_WIDTH (PIXEL_AXIS_USER_WIDTH),
         .EN_MATRIX_INPUT       (EN_MATRIX_INPUT      )
@@ -153,10 +156,7 @@ module tb_demosaic_bilinear_interpolation #(
         .o_s_axis_tready       (dut_s_axis_tready    ),
         .i_s_axis_tdata        (dut_s_axis_tdata     ),
         .i_s_axis_tuser        (dut_s_axis_tuser     ),
-		.i_s_axis_3x3_tdata      (ext_matrix_3x3       ),
-//        .i_matrix_tvalid       (ext_matrix_tvalid    ),
-//        .o_matrix_tready       (ext_matrix_tready    ),
-//        .i_matrix_tuser        (ext_matrix_tuser     ),
+        .i_s_axis_3x3_tdata    (ext_matrix_3x3       ),
         .o_m_axis_tvalid       (out_axis_tvalid      ),
         .i_m_axis_tready       (out_axis_tready      ),
         .o_m_axis_tdata        (out_axis_tdata       ),
@@ -167,7 +167,8 @@ module tb_demosaic_bilinear_interpolation #(
     //--------------------------------------------------------------------------
     generate
         for(genvar t = 0; t < PIXEL_TAP_NUM; t++) begin : gen_save_tap
-            assign img_save_tdata[t] = demosaic_en ? out_axis_tdata[t] : {3{out_axis_tdata[t][PIXEL_WIDTH-1:0]}};
+            assign img_save_tdata[t] = demosaic_en ? out_axis_tdata[t] :
+                                       {3{DMS_PIXEL_WIDTH'({out_axis_tdata[t][PIXEL_WIDTH-1:0], {DMS_PIXEL_WIDTH{1'b0}}} >> PIXEL_WIDTH)}};
         end
     endgenerate
 
@@ -249,10 +250,108 @@ module tb_demosaic_bilinear_interpolation #(
         endcase
     endfunction
 
-    //check SOF/SOL/EOL/EOF 
-    task automatic check_output_frame(input int frame_idx, input logic en_demosaic);
+    function automatic logic [PIXEL_WIDTH-1:0] get_src_pixel(input int px, input int py);
+        if(SRC_SEL == 1)
+            get_src_pixel = PIXEL_WIDTH'(px);
+        else
+            get_src_pixel = pix_pack#(IN_CHANNEL_NUM, PIXEL_WIDTH)::get(img, px, py);
+    endfunction
+
+    function automatic logic [DMS_PIXEL_WIDTH-1:0] get_dms_pixel(input int px, input int py, input int w, input int h);
+        int mx;
+        int my;
+        logic [PIXEL_WIDTH-1:0] raw;
+        mx  = (px < 0) ? 1 : ((px >= w) ? (w - 2) : px);
+        my  = (py < 0) ? 1 : ((py >= h) ? (h - 2) : py);
+        raw = get_src_pixel(mx, my);
+        get_dms_pixel = DMS_PIXEL_WIDTH'({raw, {DMS_PIXEL_WIDTH{1'b0}}} >> PIXEL_WIDTH);
+    endfunction
+
+    function automatic logic [OUT_PIXEL_WIDTH-1:0] calc_expected_pixel(
+        input int         px,
+        input int         py,
+        input int         w,
+        input int         h,
+        input logic       en_demosaic,
+        input logic [1:0] fmt
+    );
+        logic [PIXEL_WIDTH-1:0]     raw_c;
+        logic [DMS_PIXEL_WIDTH-1:0] tl, tc, tr, ml, mc, mr, bl, bc, br;
+        logic [DMS_PIXEL_WIDTH:0]   sh, sv, sdt, sdb;
+        logic [DMS_PIXEL_WIDTH-1:0] r_v, g_v, b_v;
+        logic [1:0]                 pos;
+
+        if(!en_demosaic) begin
+            raw_c = get_src_pixel(px, py);
+            return OUT_PIXEL_WIDTH'(raw_c);
+        end
+
+        tl = get_dms_pixel(px - 1, py - 1, w, h);
+        tc = get_dms_pixel(px    , py - 1, w, h);
+        tr = get_dms_pixel(px + 1, py - 1, w, h);
+        ml = get_dms_pixel(px - 1, py    , w, h);
+        mc = get_dms_pixel(px    , py    , w, h);
+        mr = get_dms_pixel(px + 1, py    , w, h);
+        bl = get_dms_pixel(px - 1, py + 1, w, h);
+        bc = get_dms_pixel(px    , py + 1, w, h);
+        br = get_dms_pixel(px + 1, py + 1, w, h);
+
+        sh  = {1'b0, ml} + {1'b0, mr};
+        sv  = {1'b0, tc} + {1'b0, bc};
+        sdt = {1'b0, tl} + {1'b0, tr};
+        sdb = {1'b0, bl} + {1'b0, br};
+
+        case({fmt, py[0], px[0]})
+            {2'(`RGGB), 2'b00}: pos = 2'd0; //R
+            {2'(`RGGB), 2'b01}: pos = 2'd1; //GR
+            {2'(`RGGB), 2'b10}: pos = 2'd2; //GB
+            {2'(`RGGB), 2'b11}: pos = 2'd3; //B
+            {2'(`GRBG), 2'b00}: pos = 2'd1;
+            {2'(`GRBG), 2'b01}: pos = 2'd0;
+            {2'(`GRBG), 2'b10}: pos = 2'd3;
+            {2'(`GRBG), 2'b11}: pos = 2'd2;
+            {2'(`BGGR), 2'b00}: pos = 2'd3;
+            {2'(`BGGR), 2'b01}: pos = 2'd2;
+            {2'(`BGGR), 2'b10}: pos = 2'd1;
+            {2'(`BGGR), 2'b11}: pos = 2'd0;
+            {2'(`GBRG), 2'b00}: pos = 2'd2;
+            {2'(`GBRG), 2'b01}: pos = 2'd3;
+            {2'(`GBRG), 2'b10}: pos = 2'd0;
+            {2'(`GBRG), 2'b11}: pos = 2'd1;
+            default           : pos = 2'd0;
+        endcase
+
+        case(pos)
+            2'd0: begin //R
+                r_v = mc;
+                g_v = DMS_PIXEL_WIDTH'(({1'b0, sh}  + {1'b0, sv})  >> 2);
+                b_v = DMS_PIXEL_WIDTH'(({1'b0, sdt} + {1'b0, sdb}) >> 2);
+            end
+            2'd1: begin //GR
+                r_v = sh[DMS_PIXEL_WIDTH:1];
+                g_v = mc;
+                b_v = sv[DMS_PIXEL_WIDTH:1];
+            end
+            2'd2: begin //GB
+                r_v = sv[DMS_PIXEL_WIDTH:1];
+                g_v = mc;
+                b_v = sh[DMS_PIXEL_WIDTH:1];
+            end
+            default: begin //B
+                r_v = DMS_PIXEL_WIDTH'(({1'b0, sdt} + {1'b0, sdb}) >> 2);
+                g_v = DMS_PIXEL_WIDTH'(({1'b0, sh}  + {1'b0, sv})  >> 2);
+                b_v = mc;
+            end
+        endcase
+
+        return {b_v, g_v, r_v};
+    endfunction
+
+    //check SOF/SOL/EOL/EOF and bit-accurate pixel values
+    task automatic check_output_frame(input int frame_idx, input logic en_demosaic, input logic [1:0] fmt_bayer);
         logic [PIXEL_AXIS_USER_WIDTH-1:0] expected_tuser;
         logic [OUT_PIXEL_WIDTH-1:0]       tap_data;
+        logic [OUT_PIXEL_WIDTH-1:0]       exp_data;
         int w;
         int h;
 
@@ -277,12 +376,11 @@ module tb_demosaic_bilinear_interpolation #(
                 if(^out_axis_tdata === 1'bx)
                     $fatal(1, "[%0s] frame=%0d TDATA contains X/Z at (x=%0d,y=%0d): tdata=%h", current_case, frame_idx, x, y, out_axis_tdata);
 
-                if(!en_demosaic) begin
-                    for(int tap = 0; tap < PIXEL_TAP_NUM; tap++) begin
-                        tap_data = out_axis_tdata[tap];
-                        if(tap_data[OUT_PIXEL_WIDTH-1 : PIXEL_WIDTH] !== '0)
-                            $fatal(1, "[%0s] frame=%0d bypass upper bits must be 0 at (x=%0d,y=%0d): got=%h", current_case, frame_idx, x + tap, y, tap_data);
-                    end
+                for(int tap = 0; tap < PIXEL_TAP_NUM; tap++) begin
+                    tap_data = out_axis_tdata[tap];
+                    exp_data = calc_expected_pixel(x + tap, y, w, h, en_demosaic, fmt_bayer);
+                    if(tap_data !== exp_data)
+                        $fatal(1, "[%0s] frame=%0d TDATA mismatch at (x=%0d,y=%0d) en=%0b: expected=%h got=%h", current_case, frame_idx, x + tap, y, en_demosaic, exp_data, tap_data);
                 end
             end
         end
@@ -316,7 +414,7 @@ module tb_demosaic_bilinear_interpolation #(
 
         fork
             u_img_source.send_frame(img, en_cont, LINE_GAP, FRAME_GAP);
-            check_output_frame(frame_idx, en_demosaic);
+            check_output_frame(frame_idx, en_demosaic, fmt_bayer);
         join
 
         @ (negedge pixel_clk);
@@ -380,7 +478,9 @@ module tb_demosaic_bilinear_interpolation #(
             else if(f == 2)
                 run_frame_case(f, "CASE_BACKPRESSURE", 1'b1, bayer_format, (f >= CONT_FRAME), 1'b1);
             else if(f == 3)
-                run_frame_case(f, "CASE_BYPASS"      , 1'b0, bayer_format, (f >= CONT_FRAME), 1'b0);
+                run_frame_case(f, "CASE_BYPASS"      , 1'b0, bayer_format, (f >= CONT_FRAME), 1'b1);
+            else if(f == 4)
+                run_frame_case(f, "CASE_REENABLE"    , 1'b1, bayer_format, (f >= CONT_FRAME), 1'b1);
             else
                 run_frame_case(f, "CASE_EXTRA"       , 1'b1, bayer_format, (f >= CONT_FRAME), 1'b0);
         end
