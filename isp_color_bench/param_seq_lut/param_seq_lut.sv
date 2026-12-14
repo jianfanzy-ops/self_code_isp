@@ -13,12 +13,12 @@
 //-------------------- Modification History -----------------------------------
 //2026/12/14           v1.0     :     File Created
 //2026/12/14           v1.1     :     DATA_WIDTH parameter, frame table built only when EN_FRAME_LUT = 1
+//2026/12/14           v1.2     :     IDX_W moved from the parameters to a localparam
 
 module param_seq_lut #(
     parameter int SEQ_MAX      = 32              ,
     parameter int DATA_WIDTH   = 32              ,//bits per table entry, <= 32
-    parameter int EN_FRAME_LUT = 1               ,//1: value table + frame table 0: value table only
-    parameter int IDX_W        = $clog2(SEQ_MAX)
+    parameter int EN_FRAME_LUT = 1                //1: value table + frame table 0: value table only
 )(
     input  logic                    i_sys_clk        ,
     input  logic                    i_sys_rst_n      ,
@@ -41,6 +41,7 @@ module param_seq_lut #(
     output logic                    o_lut_rd_valid_b
 );
 
+    localparam  IDX_W     = $clog2(SEQ_MAX);                               //table index bits
     localparam  VAL_BYTES = SEQ_MAX * 4;                                   //0x80
     localparam  FRM_BASE  = VAL_BYTES;                                     //0x80
     localparam  LUT_BYTES = (EN_FRAME_LUT != 0) ? FRM_BASE * 2 : VAL_BYTES;//0x100, value table only: 0x80
