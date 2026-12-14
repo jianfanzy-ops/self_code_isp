@@ -13,6 +13,7 @@
 //2026/12/11            v1.1     :     i_seq_num [$clog2(SEQ_MAX_NUM):0], holds SEQ_MAX_NUM when it is a power of 2
 //2026/12/14            v2.0     :     R / G / B ratio tables in param_seq_lut, host writes staged and committed by i_ratio_update,
 //                                     sequence index from the top (i_seq_idx); i_seq_rst / i_seq_num / i_frame_count removed
+//2026/12/14            v2.1     :     stream stopped (i_pixel_rst_n low): host writes go to the tables directly, no update needed
 module bayer_white_balance_top
 #(
      parameter    DEVICE_VENDOR             = "Xilinx"     ,//Anlu,Altera,Xilinx
@@ -83,10 +84,12 @@ module bayer_white_balance_top
   logic [2:0][31:0]                       ratio_rd_dout     ;
   logic [2:0]                             ratio_rd_valid    ;
   logic [2:0][15:0]                       seq_ratio         ;//{B,G,R} of i_seq_idx
+  logic                                   cfg_direct        ;//stream stopped: host writes to the tables directly
 
   assign wr_idx = i_lut_wr_addr[SEQ_IDX_WIDTH+3:4];
   assign wr_k   = i_lut_wr_addr[3:2];
   assign rd_idx = i_lut_rd_addr[SEQ_IDX_WIDTH+3:4];
+  assign cfg_direct = !i_pixel_rst_n;
 
   //a write to another group drops the components staged for the previous one
   always @ (posedge i_pixel_clk) begin
@@ -105,6 +108,15 @@ module bayer_white_balance_top
 
 generate
     for(genvar k=0;k<3;k++) begin : GEN_RATIO_LUT
+        logic        lut_wr_en  ;
+        logic [31:0] lut_wr_addr;
+        logic [31:0] lut_wr_din ;
+
+        //stopped: the host write itself, running: the staged group at i_ratio_update
+        assign lut_wr_en   = cfg_direct ? (i_lut_wr_en & (wr_k == k)) : (i_ratio_update & stage_dirty[k]);
+        assign lut_wr_addr = 32'({(cfg_direct ? wr_idx : stage_idx), 2'b00});
+        assign lut_wr_din  = cfg_direct ? i_lut_wr_din : 32'(stage_ratio[k]);
+
         param_seq_lut #(
             .SEQ_MAX          (SEQ_MAX_NUM                       ),
             .DATA_WIDTH       (16                                ),
@@ -113,9 +125,9 @@ generate
         u_ratio_lut (
             .i_sys_clk        (i_pixel_clk                       ),
             .i_sys_rst_n      (i_pixel_rst_n                     ),
-            .i_lut_wr_en      (i_ratio_update & stage_dirty[k]   ),
-            .i_lut_wr_addr    (32'({stage_idx, 2'b00})           ),
-            .i_lut_wr_din     (32'(stage_ratio[k])               ),
+            .i_lut_wr_en      (lut_wr_en                         ),
+            .i_lut_wr_addr    (lut_wr_addr                       ),
+            .i_lut_wr_din     (lut_wr_din                        ),
             .i_lut_rd_en_a    (i_lut_rd_en                       ),
             .i_lut_rd_addr_a  (32'({rd_idx, 2'b00})              ),
             .o_lut_rd_dout_a  (ratio_rd_dout[k]                  ),

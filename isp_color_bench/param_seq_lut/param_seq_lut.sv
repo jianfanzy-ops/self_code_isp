@@ -16,6 +16,7 @@
 //2026/12/14           v1.2     :     IDX_W moved from the parameters to a localparam
 //2026/12/14           v1.3     :     IDX_W at least 1 (SEQ_MAX = 1), frame table index from the offset in the frame section
 //                                     (was wrong when SEQ_MAX is not a power of 2)
+//2026/12/14           v1.4     :     no reset on the read ports A / B: readable while the stream is stopped (reset low)
 
 module param_seq_lut #(
     parameter int SEQ_MAX      = 32              ,
@@ -23,7 +24,7 @@ module param_seq_lut #(
     parameter int EN_FRAME_LUT = 1                //1: value table + frame table 0: value table only
 )(
     input  logic                    i_sys_clk        ,
-    input  logic                    i_sys_rst_n      ,
+    input  logic                    i_sys_rst_n      ,   //not used, kept for the interface
 
     //write port
     input  logic                    i_lut_wr_en      ,
@@ -103,36 +104,24 @@ module param_seq_lut #(
         end
     endgenerate
 
-    //read port A : host readback
+    //read port A : host readback, no reset
     always @(posedge i_sys_clk) begin
-        if (!i_sys_rst_n) begin
-            o_lut_rd_dout_a  <= '0;
-            o_lut_rd_valid_a <= 1'b0;
-        end
-        else begin
-            o_lut_rd_valid_a <= i_lut_rd_en_a;
-            if (i_lut_rd_en_a) begin
-                if      (i_lut_rd_addr_a >= LUT_BYTES) o_lut_rd_dout_a <= '0;
-                else if (ra_sel)                       o_lut_rd_dout_a <= 32'(frame_lut[ra_idx]);
-                else                                   o_lut_rd_dout_a <= 32'(value_lut[ra_idx]);
-            end
+        o_lut_rd_valid_a <= i_lut_rd_en_a;
+        if (i_lut_rd_en_a) begin
+            if      (i_lut_rd_addr_a >= LUT_BYTES) o_lut_rd_dout_a <= '0;
+            else if (ra_sel)                       o_lut_rd_dout_a <= 32'(frame_lut[ra_idx]);
+            else                                   o_lut_rd_dout_a <= 32'(value_lut[ra_idx]);
         end
     end
 
 
-    //read port B : sequence fetch
+    //read port B : sequence fetch, no reset
     always @(posedge i_sys_clk) begin
-        if (!i_sys_rst_n) begin
-            o_lut_rd_dout_b  <= '0;
-            o_lut_rd_valid_b <= 1'b0;
-        end
-        else begin
-            o_lut_rd_valid_b <= i_lut_rd_en_b;
-            if (i_lut_rd_en_b) begin
-                if      (i_lut_rd_addr_b >= LUT_BYTES) o_lut_rd_dout_b <= '0;
-                else if (rb_sel)                       o_lut_rd_dout_b <= frame_lut[rb_idx];
-                else                                   o_lut_rd_dout_b <= value_lut[rb_idx];
-            end
+        o_lut_rd_valid_b <= i_lut_rd_en_b;
+        if (i_lut_rd_en_b) begin
+            if      (i_lut_rd_addr_b >= LUT_BYTES) o_lut_rd_dout_b <= '0;
+            else if (rb_sel)                       o_lut_rd_dout_b <= frame_lut[rb_idx];
+            else                                   o_lut_rd_dout_b <= value_lut[rb_idx];
         end
     end
 
