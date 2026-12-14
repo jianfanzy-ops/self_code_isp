@@ -27,3 +27,12 @@
 `define  BGGR                    2 
 `define  GBRG                    3 
   
+`define  M3X3_TL                    0  // Top-Left
+`define  M3X3_TC                    1  // Top-Center
+`define  M3X3_TR                    2  // Top-Right
+`define  M3X3_ML                    3  // Mid-Left
+`define  M3X3_MC                    4  // Mid-Center
+`define  M3X3_MR                    5  // Mid-Right
+`define  M3X3_BL                    6  // Bottom-Left
+`define  M3X3_BC                    7  // Bottom-Center
+`define  M3X3_BR                    8  // Bottom-Right
