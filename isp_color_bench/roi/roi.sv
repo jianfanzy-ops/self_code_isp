@@ -120,8 +120,9 @@ module roi #(
   always_comb begin
       rel_tuser       = hold_tuser;
       rel_tuser[`EOF] = in_eof;
-      for(int b=`EOF+1; b<PIXEL_AXIS_USER_WIDTH; b++)
+      for(int b=`EOF+1; b<PIXEL_AXIS_USER_WIDTH; b++) begin
           rel_tuser[b] = r_s_axis_tuser[b];
+      end
   end
 
   always @ (posedge i_pixel_clk) begin

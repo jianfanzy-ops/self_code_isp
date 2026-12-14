@@ -158,14 +158,15 @@ module reverse_x#(
 		     m1_axis_tuser[`EOL] <= m_axis_tuser[`SOL] && m_axis_tvalid;
 			 m1_axis_tuser[`EOF] <= s_cnt_y == i_y_height && m_axis_tuser[`SOL]&& m_axis_tvalid;
 			 m1_axis_tuser[`SOF] <= s_cnt_y == 1		  && m_axis_tuser[`EOL]&& m_axis_tvalid;	 
-			 for(int b=`EOF+1;b<PIXEL_AXIS_USER_WIDTH;b++)
+			 for(int b=`EOF+1;b<PIXEL_AXIS_USER_WIDTH;b++) begin
 			     m1_axis_tuser[b] <= m_axis_tuser[`EOL] ? sol_tuser[m_par][b] :
 			                         m_axis_tuser[`SOL] ? eol_tuser[m_par][b] : m_axis_tuser[b];
+			 end
 		end 	 
      end
   end 
 
-  always @ (posedge i_pixel_clk)
+  always @ (posedge i_pixel_clk) begin
          if(o_s_axis_tready & r_s_axis_tvalid) begin
              if(r_s_axis_tuser[`SOL])
                  sol_tuser_wr <= r_s_axis_tuser;
@@ -174,14 +175,16 @@ module reverse_x#(
                  eol_tuser[s_cnt_y[0]] <= r_s_axis_tuser;
              end
          end
+  end
 
   //the line read starts at its input EOL, m_axis is one clock after the read address
-  always @ (posedge i_pixel_clk)
+  always @ (posedge i_pixel_clk) begin
          if(i_m_axis_tready) begin
              if(r_s_axis_tuser[`EOL] & r_s_axis_tvalid)
                  rd_par <= s_cnt_y[0];
              m_par <= rd_par;
          end
+  end
 
 //frame gap change en
 frame_gap_toggle #(

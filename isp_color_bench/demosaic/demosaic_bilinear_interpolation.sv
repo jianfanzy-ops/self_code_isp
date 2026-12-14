@@ -55,14 +55,18 @@ module demosaic_bilinear_interpolation #(
     logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]               center_tdata ;
     logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH+CHANNEL_WIDTH-1:0] center_align ;//center followed by zeros: high bits = channel value
 
-    always_comb
-        for(int i=0;i<PIXEL_TAP_NUM;i++)
+    always_comb begin
+        for(int i=0;i<PIXEL_TAP_NUM;i++) begin
             center_tdata[i] = (EN_MATRIX_INPUT == 0) ? i_s_axis_tdata[i] : i_matrix_3x3_tdata[i][4];
+        end
+    end
 
     //high 8 bits of the pixel, PIXEL_WIDTH < 8: left aligned with zeros below
-    always_comb
-        for(int i=0;i<PIXEL_TAP_NUM;i++)
+    always_comb begin
+        for(int i=0;i<PIXEL_TAP_NUM;i++) begin
             center_align[i] = {center_tdata[i], {CHANNEL_WIDTH{1'b0}}};
+        end
+    end
 
     assign o_s_axis_tready = i_m_axis_tready;
 
@@ -77,9 +81,10 @@ module demosaic_bilinear_interpolation #(
     always @ (posedge i_pixel_clk) begin
         if(i_m_axis_tready) begin
             o_m_axis_tuser <= i_s_axis_tuser;
-            for(int i=0;i<PIXEL_TAP_NUM;i++)
+            for(int i=0;i<PIXEL_TAP_NUM;i++) begin
                 o_m_axis_tdata[i] <= i_demosaic_en ? {3{center_align[i][PIXEL_WIDTH+CHANNEL_WIDTH-1 -: CHANNEL_WIDTH]}} :
                                                      24'(center_tdata[i]);
+            end
         end
     end
 

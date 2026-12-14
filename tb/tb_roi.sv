@@ -74,8 +74,9 @@ module tb_roi #(
     // stimulus helpers
     //--------------------------------------------------------------------------
     function automatic data_t pix(int f, int y, int x);
-        for(int i=0;i<PIXEL_TAP_NUM;i++)
+        for(int i=0;i<PIXEL_TAP_NUM;i++) begin
             pix[i] = {4'(f), 6'(y), 6'(x+i)};
+        end
     endfunction
 
     function automatic logic [STW-1:0] st(int f, int k);//frame status of input beat k
@@ -85,8 +86,9 @@ module tb_roi #(
     task automatic set_tb_case(int id, string name);
         tb_case_id   = id;
         tb_case_name = '0;
-        for(int i=0;i<name.len() && i<32;i++)
+        for(int i=0;i<name.len() && i<32;i++) begin
             tb_case_name[8*(name.len()-1-i) +: 8] = name[i];
+        end
     endtask
 
     //expected output of one frame: w / xo / rw in beats, h / yo / rh in lines
@@ -97,7 +99,7 @@ module tb_roi #(
         int xlast = ((xe < w) ? xe : w) - 1;
         beat_t b;
         if(yo >= h || xo >= w) return;
-        for(int y=yo;y<=ylast;y++)
+        for(int y=yo;y<=ylast;y++) begin
             for(int x=xo;x<=xlast;x++) begin
                 int ks = y*w + x;                                       //input beat giving the frame status
                 if(x == xlast) ks = (y == ylast) ? h*w-1 : y*w+w-1;     //line end: input EOF on the last line, else input EOL
@@ -110,6 +112,7 @@ module tb_roi #(
                 b.user[PIXEL_AXIS_USER_WIDTH-1:4] = st(f, ks);
                 exp_q.push_back(b);
             end
+        end
     endtask
 
     task automatic send_frame(int f, int w, int h);
@@ -167,8 +170,9 @@ module tb_roi #(
     //--------------------------------------------------------------------------
     // output side: tready and the checker
     //--------------------------------------------------------------------------
-    always @ (posedge clk)
+    always @ (posedge clk) begin
         m_tready <= rand_ready ? 1'($urandom) : 1'b1;
+    end
 
     always @ (posedge clk) begin : CHECK
         beat_t e;

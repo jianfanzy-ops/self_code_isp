@@ -868,9 +868,11 @@ module tb_isp_color_top #(
     //--------------------------------------------------------------------------
     // output images: the ISP output, and every enabled stage inside the ISP
     //--------------------------------------------------------------------------
-    always_comb
-        for(int i=0;i<PIXEL_TAP_NUM;i++)
+    always_comb begin
+        for(int i=0;i<PIXEL_TAP_NUM;i++) begin
             save_axis_tdata[i] = dut_axis_tdata[i][SAVE_PIX_WIDTH-1:0];
+        end
+    end
 
     axis_img_save #(
         .PIXEL_WIDTH           (SAVE_PIX_WIDTH       ),

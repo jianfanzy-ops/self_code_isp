@@ -276,12 +276,15 @@ endgenerate
 	
   //tuser high bits (ISP flags, frame status): SOF beat from the input SOF beat, EOF beat from the input EOF beat,
   //other beats from the latest input beat
-  always @ (posedge i_pixel_clk)
+  always @ (posedge i_pixel_clk) begin
          if(i_m_axis_tready & line_data_valid) begin
              hi_cur <= r_s_axis_tuser[RAM_RD_LATENCY-1];
-             if(r_s_axis_tuser[RAM_RD_LATENCY-1][`SOF]) hi_sof <= r_s_axis_tuser[RAM_RD_LATENCY-1];
-             if(r_s_axis_tuser[RAM_RD_LATENCY-1][`EOF]) hi_eof <= r_s_axis_tuser[RAM_RD_LATENCY-1];
+             if(r_s_axis_tuser[RAM_RD_LATENCY-1][`SOF])
+                 hi_sof <= r_s_axis_tuser[RAM_RD_LATENCY-1];
+             if(r_s_axis_tuser[RAM_RD_LATENCY-1][`EOF])
+                 hi_eof <= r_s_axis_tuser[RAM_RD_LATENCY-1];
          end
+  end
 
   always @ (posedge i_pixel_clk)         
          if(i_m_axis_tready)
@@ -291,10 +294,11 @@ endgenerate
              o_m_axis_tuser[`SOF] <= o_cnt_y == 0 && o_cnt_x == 0;
              o_m_axis_tuser[`EOF] <= o_cnt_y == (y_height >> bin_or_dec_mode) - 1'b1 
 			                      && o_cnt_x == ((x_width >> bin_or_dec_mode) - PIXEL_TAP_NUM) && m_axis_tvalid;
-             for(int b=`EOF+1;b<PIXEL_AXIS_USER_WIDTH;b++)
+             for(int b=`EOF+1;b<PIXEL_AXIS_USER_WIDTH;b++) begin
                  o_m_axis_tuser[b] <= (o_cnt_y == 0 && o_cnt_x == 0) ? hi_sof[b] :
                                       (o_cnt_y == (y_height >> bin_or_dec_mode) - 1'b1 &&
                                        o_cnt_x == ((x_width >> bin_or_dec_mode) - PIXEL_TAP_NUM)) ? hi_eof[b] : hi_cur[b];
+             end
             end 
 
 generate if(1) begin

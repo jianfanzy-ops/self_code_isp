@@ -1,5 +1,6 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_0014;//双线性去马赛克空壳输出24位：i_demosaic_en=1时{B,G,R}每通道取像素高8位，=0时Bayer旁路放低位
+  parameter ISP_VERSION_NUMBER = 32'h0000_0015;//代码规范：always_comb、for、always块补begin/end（去马赛克空壳、roi、合并抽点、水平翻转），逻辑不变
+//0x0000_0014：双线性去马赛克空壳输出24位：i_demosaic_en=1时{B,G,R}每通道取像素高8位，=0时Bayer旁路放低位
 //0x0000_0013：双线性去马赛克空壳去掉内部matrix_3x3_gen，输入像素或输入窗口中心复制到RGB三通道
 //0x0000_0012：双线性去马赛克空壳输出改为RGB三通道同值（窗口中心）
 //0x0000_0011：双线性去马赛克改为矩阵输入接口空壳（EN_MATRIX_INPUT），顶层尚未例化
