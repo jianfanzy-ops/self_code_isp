@@ -4,6 +4,7 @@ scripts/transcript
 scripts/*.wlf
 scripts/modelsim.ini
 scripts/compile_auto.f
+sim_tmp/
 # local settings (copies of the *_example.do files)
 scripts/local_paths.do
 scripts/sim_libs.do

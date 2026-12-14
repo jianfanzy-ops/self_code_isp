@@ -26,6 +26,7 @@
 //2026/12/11           v2.2     :   sequence inputs: 2-FF sync with ASYNC_REG (were registered once)
 //2026/12/12           v2.3     :   mono output: the PIXEL_WIDTH-bit value in the low bits (was the high 8 bits copied to R, G, B),
 //                                  mono test pattern a PIXEL_WIDTH-bit ramp
+//2026/12/14           v2.4     :   instantiate demosaic_bilinear_interpolation in EN_RGB_DMS (DMS_PIXEL_WIDTH=8), RGB8/BGR8 selected by by_rgb_type
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -97,8 +98,10 @@ module isp_color_top #(
     //EN_BAYER_BC
     parameter BC_WIDTH                 = 7           ,
     parameter BC_DECIMAL_WIDTH         = 5           ,
-    //RGB / YUV / output stages, not used yet
+    //EN_RGB_DMS
     parameter EN_RGB_DMS               = 0           ,
+    parameter DMS_PIXEL_WIDTH          = 8           ,//bits per channel for demosaic interpolation
+    //RGB / YUV / output stages, not used yet
     parameter EN_RGB_CCM               = 0           ,
     parameter EN_RGB_LUT               = 0           ,
     parameter EN_YUV_R2Y               = 0           ,
@@ -424,7 +427,7 @@ module isp_color_top #(
   logic                                       	by_wb_tready;
 	
   logic                                       	by_wb_wb_update_out             ;
-  logic [1:0]                                 	by_wb_bayer_mode                ;
+  logic [1:0]                                 	by_wb_bayer_mode              =0;
   logic [BAYER_WB_STA_PIXEL_WIDTH-1:0]        	by_wb_threshold_value_min       ;
   logic [BAYER_WB_STA_PIXEL_WIDTH-1:0]        	by_wb_threshold_value_max       ;
   logic [BAYER_WB_WDECIMALS_WIDTH:0]          	by_wb_color_deviation_percentage;
@@ -538,12 +541,12 @@ module isp_color_top #(
   logic [31 :0]                               by_lut_rd_dout      ;
   logic                                       by_lut_rd_valid     ;
 
-  //EN_RGB_DMS 
-  logic                                       	   by_dms_en   =0;//0:disable 1:enable, also test pattern format 0: Mono8 1: RGB8
-  logic                                       	   by_rgb_type =0;//0:RGB8 1:BGR8
-  logic                                       	   rgb_dms_tready;
+  //EN_RGB_DMS
+  logic                                            by_dms_en   =0;//0:disable 1:enable, also test pattern format 0: Mono8 1: RGB8
+  logic                                            by_rgb_type =0;//0:RGB8 1:BGR8
+  logic                                            rgb_dms_tready;
   logic                                            rgb_dms_tvalid;
-  logic [2:0][PIXEL_TAP_NUM-1:0] [PIXEL_WIDTH-1:0] rgb_dms_tdata ; //0:r,1:g 2:b
+  logic [PIXEL_TAP_NUM-1:0][3*DMS_PIXEL_WIDTH-1:0] rgb_dms_tdata ;//by_dms_en=1:{B,G,R} (DMS_PIXEL_WIDTH each); by_dms_en=0:PIXEL_WIDTH in low bits
   logic [PIXEL_AXIS_USER_WIDTH-1:0]                rgb_dms_tuser ;
 
   //EN_RGB_CCM 
@@ -1319,22 +1322,45 @@ end else begin
   
 end
  
-/* 
 if(EN_RGB_DMS) begin : MD_RGB_DMS
- 
-  assign rgb_dms_tvalid  = by_lut_tvalid; 
-  assign rgb_dms_tdata   = by_lut_tdata ;	 
-  assign rgb_dms_tuser   = by_lut_tuser ;
-  assign by_lut_tready   = by_gmc_tready;
-end else begin 
-
-  assign rgb_dms_tvalid  = by_lut_tvalid; 
-  assign rgb_dms_tdata   = by_lut_tdata ;	 
-  assign rgb_dms_tuser   = by_lut_tuser ;
-  
-  
+demosaic_bilinear_interpolation #(
+     .PIXEL_WIDTH            (PIXEL_WIDTH          ),
+     .DMS_PIXEL_WIDTH        (DMS_PIXEL_WIDTH      ),
+     .PIXEL_TAP_NUM          (PIXEL_TAP_NUM        ),
+     .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH),
+     .PIXEL_LINE_WIDTH_MAX   (PIXEL_LINE_WIDTH_MAX ),
+     .EN_MATRIX_INPUT        (0                    )
+)
+u_demosaic_bilinear_interpolation
+(
+     .i_pixel_clk            (i_pixel_clk          ),
+     .i_pixel_rst_n          (i_pixel_rst_n        ),
+     .i_demosaic_en          (by_dms_en            ),
+     .i_bayer_format         (by_wb_bayer_mode     ),
+     .i_x_width              (o_width              ),
+     .i_y_height             (o_height             ),
+     .i_s_axis_tvalid        (by_lut_tvalid        ),
+     .o_s_axis_tready        (by_lut_tready        ),
+     .i_s_axis_tuser         (by_lut_tuser         ),
+     .i_s_axis_tdata         (by_lut_tdata         ),
+     .i_s_axis_3x3_tdata     ('0                   ),
+     .o_m_axis_tvalid        (rgb_dms_tvalid       ),
+     .i_m_axis_tready        (rgb_dms_tready       ),
+     .o_m_axis_tdata         (rgb_dms_tdata        ),
+     .o_m_axis_tuser         (rgb_dms_tuser        )
+);
+end else begin
+  assign rgb_dms_tvalid  = by_lut_tvalid ;
+  assign rgb_dms_tuser   = by_lut_tuser  ;
+  assign by_lut_tready   = rgb_dms_tready;
+  always_comb begin
+      for(int i=0;i<PIXEL_TAP_NUM;i++) begin
+          rgb_dms_tdata[i] = (3*DMS_PIXEL_WIDTH)'(by_lut_tdata[i]);
+      end
+  end
 end
 
+/* 
 if(EN_RGB_CCM) begin : MD_RGB_CCM
  
   assign rgb_ccm_tvalid  = rgb_dms_tvalid; 
@@ -1502,10 +1528,12 @@ endgenerate
          end
   end
 
-  //mono (ISP output, mono test pattern): the PIXEL_WIDTH-bit value in the low bits; BGR8 swaps R and B of the RGB8 test pattern
+  //mono (ISP output, mono test pattern): the PIXEL_WIDTH-bit value in the low bits; RGB8 = {R,G,B}, BGR8 = {B,G,R}
   always_comb begin
       for(int i=0;i<PIXEL_TAP_NUM;i++) begin
-          isp_tdata[i]     = OUT_PIXEL_WIDTH'(by_lut_tdata[i]);
+          isp_tdata[i]     = !(EN_RGB_DMS && tsp_fmt) ? OUT_PIXEL_WIDTH'(rgb_dms_tdata[i]) :
+                             rgb_type                 ? OUT_PIXEL_WIDTH'(rgb_dms_tdata[i]) :
+                                                        OUT_PIXEL_WIDTH'({rgb_dms_tdata[i][DMS_PIXEL_WIDTH-1:0], rgb_dms_tdata[i][2*DMS_PIXEL_WIDTH-1:DMS_PIXEL_WIDTH], rgb_dms_tdata[i][3*DMS_PIXEL_WIDTH-1:2*DMS_PIXEL_WIDTH]});
           tsp_out_tdata[i] = !tsp_fmt ? OUT_PIXEL_WIDTH'(tsp_tdata[i][PIXEL_WIDTH-1:0]) :
                              rgb_type ? OUT_PIXEL_WIDTH'({tsp_tdata[i][7:0],tsp_tdata[i][15:8],tsp_tdata[i][23:16]}) :
                                         OUT_PIXEL_WIDTH'(tsp_tdata[i]);
@@ -1513,16 +1541,16 @@ endgenerate
   end
 
   //the output holds the mono value and RGB888
-  if(OUT_PIXEL_WIDTH < PIXEL_WIDTH || OUT_PIXEL_WIDTH < 24 || PIXEL_WIDTH > 24) begin : CHK_OUT_PIXEL_WIDTH
-      $error("OUT_PIXEL_WIDTH = %0d, PIXEL_WIDTH = %0d: need PIXEL_WIDTH <= 24 and OUT_PIXEL_WIDTH >= 24, >= PIXEL_WIDTH",
-             OUT_PIXEL_WIDTH, PIXEL_WIDTH);
+  if(OUT_PIXEL_WIDTH < PIXEL_WIDTH || OUT_PIXEL_WIDTH < 3*DMS_PIXEL_WIDTH || OUT_PIXEL_WIDTH < 24 || PIXEL_WIDTH > 24) begin : CHK_OUT_PIXEL_WIDTH
+      $error("OUT_PIXEL_WIDTH = %0d, PIXEL_WIDTH = %0d, DMS_PIXEL_WIDTH = %0d: need PIXEL_WIDTH <= 24 and OUT_PIXEL_WIDTH >= 24, >= PIXEL_WIDTH, >= 3*DMS_PIXEL_WIDTH",
+             OUT_PIXEL_WIDTH, PIXEL_WIDTH, DMS_PIXEL_WIDTH);
   end
 
-  assign by_lut_tready = tsp_sel ? 1'b1 : i_m_axis_tready;//test pattern: ISP output drained
+  assign rgb_dms_tready = tsp_sel ? 1'b1 : i_m_axis_tready;//test pattern: ISP output drained
 
-  assign m_axis_tvalid = tsp_sel ? tsp_tvalid : by_lut_tvalid;
+  assign m_axis_tvalid = tsp_sel ? tsp_tvalid : rgb_dms_tvalid;
   assign m_axis_tdata  = tsp_sel ? tsp_out_tdata : isp_tdata;
-  assign m_axis_tuser  = tsp_sel ? {{(PIXEL_AXIS_USER_WIDTH-4){1'b0}},tsp_tuser} : by_lut_tuser;
+  assign m_axis_tuser  = tsp_sel ? {{(PIXEL_AXIS_USER_WIDTH-4){1'b0}},tsp_tuser} : rgb_dms_tuser;
 
   always @ (posedge i_pixel_clk) begin
          if(!i_pixel_rst_n)
