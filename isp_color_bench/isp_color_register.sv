@@ -1,5 +1,6 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_0018;//去马赛克的Bayer格式随水平翻转修正（by_reverse_x_en=1时RGGB<->GRBG、BGGR<->GBRG）
+  parameter ISP_VERSION_NUMBER = 32'h0000_0019;//新增param_seq_lut（序列化参数表，分布式RAM）：DATA_WIDTH参数化，EN_FRAME_LUT条件编译帧数表；顶层尚未例化
+//0x0000_0018：去马赛克的Bayer格式随水平翻转修正（by_reverse_x_en=1时RGGB<->GRBG、BGGR<->GBRG）
 //0x0000_0017：双线性去马赛克增加DMS_PIXEL_WIDTH=8按高8位插值节省资源（i_demosaic_en=0时保持全PIXEL_WIDTH旁路）；顶层EN_RGB_DMS预留位例化并按by_rgb_type适配RGB8/BGR8输出
 //0x0000_0016：增加双线性插值模块（zhangyichuan），输出数据流：{B,G,R}，{R,G,B}逻辑预留在243-251行；define_isp.sv增加3x3窗口位置宏M3X3_*
 //0x0000_0015：代码规范：always_comb、for、always块补begin/end（去马赛克空壳、roi、合并抽点、水平翻转），逻辑不变
