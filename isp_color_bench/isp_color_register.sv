@@ -1,5 +1,6 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_0020;//bayer_ccm增加EN_MATRIX_OUTPUT：为1时同时输出校正后的3x3窗口o_m_axis_3x3_tdata（上下两行也做校正，每tap多6个乘法），给去马赛克矩阵输入用；顶层尚未改
+  parameter ISP_VERSION_NUMBER = 32'h0000_0021;//代码规范：bayer_ccm的o_s_axis_tready去掉多余的assign（只由matrix_3x3_gen驱动）；白平衡顶层比值表写口信号移到模块开头声明，逻辑不变
+//0x0000_0020：bayer_ccm增加EN_MATRIX_OUTPUT：为1时同时输出校正后的3x3窗口o_m_axis_3x3_tdata（上下两行也做校正，每tap多6个乘法），给去马赛克矩阵输入用；顶层尚未改
 //0x0000_001F：param_seq_lut改名为param_seq_lut_isp（文件param_seq_lut_isp.sv），逻辑不变
 //0x0000_001E：停流（复位为低）时白平衡比值写入直接生效，不用update；param_seq_lut读口A/B去掉复位，停流时三张表都能读回（原来读不回、AXI读会卡住）
 //0x0000_001D：SEQ_MAX_NUM=1可用（param_seq_lut组号至少1位，数字增益用EN_GAIN_LUT参数选表）；param_seq_lut帧数表组号按帧数段内偏移取，修正SEQ_MAX非2的幂时越界

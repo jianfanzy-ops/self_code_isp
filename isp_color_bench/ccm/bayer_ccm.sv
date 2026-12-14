@@ -13,6 +13,7 @@
 //2026/7/06            v1.0     :     add One tap                      zhouyang  
 //2026/12/15           v1.1     :     EN_MATRIX_OUTPUT = 1: also the corrected 3x3 window o_m_axis_3x3_tdata,
 //                                     lines above / below corrected with 6 more multipliers per tap
+//2026/12/15           v1.2     :     o_s_axis_tready driven by matrix_3x3_gen only (the assign was a second driver)
 `timescale 1ns/1ps
 module bayer_ccm #(
     parameter DEVICE_VENDOR          = "Xilinx",
@@ -135,7 +136,6 @@ module bayer_ccm #(
 
   assign tap1_x_odd = matrix_2x2_cnt_x[0];
   assign tap1_y_odd = matrix_2x2_cnt_y[0]; 
-  assign o_s_axis_tready = i_m_axis_tready;
   
   matrix_3x3_gen#(
     .PIXEL_WIDTH            (PIXEL_WIDTH           ),
