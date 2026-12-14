@@ -31,6 +31,7 @@
 //2026/12/14           v2.6     :   DG gains, WB ratios and frame counts in param_seq_lut tables (were register arrays),
 //                                  sequence index made here at the SOF into DG, WB ratios committed per group by update_en
 //2026/12/14           v2.7     :   SEQ_MAX_NUM = 1 allowed again (DG uses its table with EN_GAIN_LUT = 1)
+//2026/12/14           v2.8     :   param_seq_lut renamed param_seq_lut_isp
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -607,7 +608,7 @@ module isp_color_top #(
   logic [2:0][PIXEL_TAP_NUM-1:0] [PIXEL_WIDTH-1:0] out_csc_tdata ; 
   logic [PIXEL_AXIS_USER_WIDTH-1:0]                out_csc_tuser ;
   
-  //parameter sequence: DG gain / WB ratio / frame count tables in param_seq_lut, group advanced at the SOF into DG
+  //parameter sequence: DG gain / WB ratio / frame count tables in param_seq_lut_isp, group advanced at the SOF into DG
   localparam SEQ_IDX_WIDTH = (SEQ_MAX_NUM > 1) ? $clog2(SEQ_MAX_NUM) : 1;
 
   logic                                       seq_sof                  ;//SOF handshake at the DG input (by_nr = by_dg when DG is off)
@@ -1065,9 +1066,9 @@ end else begin
 
 end  	
 
-//frame count table: frame section of param_seq_lut (default 1), host offset + SEQ_MAX_NUM*4
+//frame count table: frame section of param_seq_lut_isp (default 1), host offset + SEQ_MAX_NUM*4
 if(EN_BAYER_DG || EN_BAYER_WB) begin : MD_SEQ_FRAME_LUT
-param_seq_lut #(
+param_seq_lut_isp #(
     .SEQ_MAX                (SEQ_MAX_NUM            ),
     .DATA_WIDTH             (16                     ),
     .EN_FRAME_LUT           (1                      )

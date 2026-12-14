@@ -14,6 +14,7 @@
 //2026/12/14            v2.0     :     R / G / B ratio tables in param_seq_lut, host writes staged and committed by i_ratio_update,
 //                                     sequence index from the top (i_seq_idx); i_seq_rst / i_seq_num / i_frame_count removed
 //2026/12/14            v2.1     :     stream stopped (i_pixel_rst_n low): host writes go to the tables directly, no update needed
+//2026/12/14            v2.2     :     param_seq_lut renamed param_seq_lut_isp
 module bayer_white_balance_top
 #(
      parameter    DEVICE_VENDOR             = "Xilinx"     ,//Anlu,Altera,Xilinx
@@ -117,7 +118,7 @@ generate
         assign lut_wr_addr = 32'({(cfg_direct ? wr_idx : stage_idx), 2'b00});
         assign lut_wr_din  = cfg_direct ? i_lut_wr_din : 32'(stage_ratio[k]);
 
-        param_seq_lut #(
+        param_seq_lut_isp #(
             .SEQ_MAX          (SEQ_MAX_NUM                       ),
             .DATA_WIDTH       (16                                ),
             .EN_FRAME_LUT     (0                                 )

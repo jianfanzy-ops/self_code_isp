@@ -1,12 +1,13 @@
 `timescale 1ns/1ps
 ////////////////////////////////////////////////////////////////////////////
 // Function              :       digital gain of the pixel stream, the gain of a frame is taken at its SOF:
-//                               EN_GAIN_LUT = 0: i_dig_gain, EN_GAIN_LUT = 1: gain table (param_seq_lut) at i_seq_idx
+//                               EN_GAIN_LUT = 0: i_dig_gain, EN_GAIN_LUT = 1: gain table (param_seq_lut_isp) at i_seq_idx
 // Module Name           :       dig_gain
 //-------------------- Modification History -----------------------------------
 //2026/12/14           v2.0     :     gain table in param_seq_lut (distributed RAM), sequence index from the top (i_seq_idx);
 //                                    i_dig_gain_array / i_seq_rst / i_seq_num / i_frame_count removed
 //2026/12/14           v2.1     :     EN_GAIN_LUT selects the table (was GAIN_ARRY_NUM > 1), a table of one gain allowed
+//2026/12/14           v2.2     :     param_seq_lut renamed param_seq_lut_isp
 
 module dig_gain #(
     parameter    DEVICE_VENDOR          = "Altera"    , 
@@ -76,7 +77,7 @@ assign o_s_axis_tready = i_m_axis_tready;
 // ============================================================================
 generate
     if(EN_GAIN_LUT) begin : GEN_GAIN_LUT
-        param_seq_lut #(
+        param_seq_lut_isp #(
             .SEQ_MAX          (GAIN_ARRY_NUM   ),
             .DATA_WIDTH       (16              ),
             .EN_FRAME_LUT     (0               )
