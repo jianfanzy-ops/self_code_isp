@@ -27,6 +27,7 @@
 //2026/12/12           v2.3     :   mono output: the PIXEL_WIDTH-bit value in the low bits (was the high 8 bits copied to R, G, B),
 //                                  mono test pattern a PIXEL_WIDTH-bit ramp
 //2026/12/14           v2.4     :   instantiate demosaic_bilinear_interpolation in EN_RGB_DMS (DMS_PIXEL_WIDTH=8), RGB8/BGR8 selected by by_rgb_type
+//2026/12/14           v2.5     :   demosaic Bayer format follows the horizontal flip (by_reverse_x_en)
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -548,6 +549,7 @@ module isp_color_top #(
   logic                                            rgb_dms_tvalid;
   logic [PIXEL_TAP_NUM-1:0][3*DMS_PIXEL_WIDTH-1:0] rgb_dms_tdata ;//by_dms_en=1:{B,G,R} (DMS_PIXEL_WIDTH each); by_dms_en=0:PIXEL_WIDTH in low bits
   logic [PIXEL_AXIS_USER_WIDTH-1:0]                rgb_dms_tuser ;
+  logic [1:0]                                      dms_bayer_format;//Bayer format at the demosaic input
 
   //EN_RGB_CCM 
   logic                                       	   rgb_ccm_tready;
@@ -1322,6 +1324,9 @@ end else begin
   
 end
  
+//horizontal flip (even line width): the column phase flips, RGGB <-> GRBG, BGGR <-> GBRG
+assign dms_bayer_format = by_wb_bayer_mode ^ {1'b0, by_reverse_x_en};
+
 if(EN_RGB_DMS) begin : MD_RGB_DMS
 demosaic_bilinear_interpolation #(
      .PIXEL_WIDTH            (PIXEL_WIDTH          ),
@@ -1336,7 +1341,7 @@ u_demosaic_bilinear_interpolation
      .i_pixel_clk            (i_pixel_clk          ),
      .i_pixel_rst_n          (i_pixel_rst_n        ),
      .i_demosaic_en          (by_dms_en            ),
-     .i_bayer_format         (by_wb_bayer_mode     ),
+     .i_bayer_format         (dms_bayer_format     ),
      .i_x_width              (o_width              ),
      .i_y_height             (o_height             ),
      .i_s_axis_tvalid        (by_lut_tvalid        ),
