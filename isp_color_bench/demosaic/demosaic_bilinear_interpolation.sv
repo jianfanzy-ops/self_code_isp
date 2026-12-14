@@ -2,7 +2,7 @@
 ////////////////////////////////////////////////////////////////////////////
 // Company               :       INOVANCE
 // Engineer              :       yangzhaopeng
-// Function              :       bilinear demosaic of a Bayer stream, output {B,G,R}. The 3x3 window is made inside
+// Function              :       bilinear demosaic of a Bayer stream, output {B,G,R} 8 bits each (bypass: Bayer in the low bits). The 3x3 window is made inside
 //                               (EN_MATRIX_INPUT = 0) or taken from the input stream (EN_MATRIX_INPUT = 1, window shared).
 // Creat Date            :       2025/5/6
 // Module Name           :       demosaic_bilinear_interpolation
@@ -16,6 +16,8 @@
 //                                    B, G and R, the bilinear interpolation is filled in later
 //2026/12/14           v2.1     :     shell without a window (matrix_3x3_gen removed): the input pixel or the input
 //                                    window center goes to B, G and R
+//2026/12/14           v2.2     :     output 24 bits: i_demosaic_en 1: {B,G,R} 8 bits each (high 8 bits of the pixel),
+//                                    0: Bayer bypass in the low PIXEL_WIDTH bits
 
 module demosaic_bilinear_interpolation #(
     parameter PIXEL_WIDTH           = 8    ,//bits per pixel
@@ -28,7 +30,7 @@ module demosaic_bilinear_interpolation #(
     input  logic                                            i_pixel_clk         ,
     input  logic                                            i_pixel_rst_n       ,
     // configuration
-    input  logic                                            i_demosaic_en       ,//1: bilinear interpolation 0: bypass
+    input  logic                                            i_demosaic_en       ,//1: bilinear interpolation, {B,G,R} 0: bypass, Bayer; changes only while the stream is stopped
     input  logic [1:0]                                      i_bayer_format      ,//0: RGGB 1: GRBG 2: BGGR 3: GBRG
     input  logic [15:0]                                     i_x_width           ,//unit: pixels
     input  logic [15:0]                                     i_y_height          ,//unit: lines
@@ -41,22 +43,30 @@ module demosaic_bilinear_interpolation #(
     // output stream
     output logic                                            o_m_axis_tvalid = 0 ,
     input  logic                                            i_m_axis_tready     ,
-    output logic [PIXEL_TAP_NUM-1:0][3*PIXEL_WIDTH-1:0]     o_m_axis_tdata  = 0 ,//{B,G,R}
+    output logic [PIXEL_TAP_NUM-1:0][23:0]                  o_m_axis_tdata  = 0 ,//i_demosaic_en 1: {B,G,R} 8 bits each 0: Bayer in the low PIXEL_WIDTH bits
     output logic [PIXEL_AXIS_USER_WIDTH-1:0]                o_m_axis_tuser  = 0
 );
 
     `include "./../define_isp.sv"
 
     //center pixel: the input pixel (EN_MATRIX_INPUT = 0) or [4] of the input window (EN_MATRIX_INPUT = 1)
-    logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]       center_tdata ;
+    localparam CHANNEL_WIDTH = 8;//bits per output channel
+
+    logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]               center_tdata ;
+    logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH+CHANNEL_WIDTH-1:0] center_align ;//center followed by zeros: high bits = channel value
 
     always_comb
         for(int i=0;i<PIXEL_TAP_NUM;i++)
             center_tdata[i] = (EN_MATRIX_INPUT == 0) ? i_s_axis_tdata[i] : i_matrix_3x3_tdata[i][4];
 
+    //high 8 bits of the pixel, PIXEL_WIDTH < 8: left aligned with zeros below
+    always_comb
+        for(int i=0;i<PIXEL_TAP_NUM;i++)
+            center_align[i] = {center_tdata[i], {CHANNEL_WIDTH{1'b0}}};
+
     assign o_s_axis_tready = i_m_axis_tready;
 
-    //shell: the center pixel on all three channels, the bilinear interpolation is filled in later
+    //shell: demosaic on: the high 8 bits of the center pixel on B, G and R (interpolation filled in later); bypass: Bayer
     always @ (posedge i_pixel_clk) begin
         if(~i_pixel_rst_n)
             o_m_axis_tvalid <= 1'b0;
@@ -68,7 +78,8 @@ module demosaic_bilinear_interpolation #(
         if(i_m_axis_tready) begin
             o_m_axis_tuser <= i_s_axis_tuser;
             for(int i=0;i<PIXEL_TAP_NUM;i++)
-                o_m_axis_tdata[i] <= {3{center_tdata[i]}};
+                o_m_axis_tdata[i] <= i_demosaic_en ? {3{center_align[i][PIXEL_WIDTH+CHANNEL_WIDTH-1 -: CHANNEL_WIDTH]}} :
+                                                     24'(center_tdata[i]);
         end
     end
 
