@@ -33,6 +33,8 @@
 //2026/12/14           v2.7     :   SEQ_MAX_NUM = 1 allowed again (DG uses its table with EN_GAIN_LUT = 1)
 //2026/12/14           v2.8     :   param_seq_lut renamed param_seq_lut_isp
 //2026/12/15           v2.9     :   RGB8 / BGR8 byte order (PFNC): RGB8 R in [7:0], BGR8 B in [7:0] (the two were swapped)
+//2026/12/15           v3.0     :   CCM moved behind the LUT, in front of the demosaic (size o_width / o_height, format dms_bayer_format);
+//                                  EN_BAYER_CCM_3X3: the demosaic takes the corrected 3x3 window of the CCM, no line buffer of its own
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -107,6 +109,7 @@ module isp_color_top #(
     //EN_RGB_DMS
     parameter EN_RGB_DMS               = 0           ,
     parameter DMS_PIXEL_WIDTH          = 8           ,//bits per channel for demosaic interpolation
+    parameter EN_BAYER_CCM_3X3         = 0           ,//1 (with EN_BAYER_CCM, EN_RGB_DMS): the demosaic takes the corrected 3x3 window of the CCM
     //RGB / YUV / output stages, not used yet
     parameter EN_RGB_CCM               = 0           ,
     parameter EN_RGB_LUT               = 0           ,
@@ -548,6 +551,8 @@ module isp_color_top #(
   logic [PIXEL_TAP_NUM-1:0][3*DMS_PIXEL_WIDTH-1:0] rgb_dms_tdata ;//by_dms_en=1:{B,G,R} (DMS_PIXEL_WIDTH each); by_dms_en=0:PIXEL_WIDTH in low bits
   logic [PIXEL_AXIS_USER_WIDTH-1:0]                rgb_dms_tuser ;
   logic [1:0]                                      dms_bayer_format;//Bayer format at the demosaic input
+  localparam CCM_3X3 = (EN_BAYER_CCM_3X3 != 0) && (EN_BAYER_CCM != 0) && (EN_RGB_DMS != 0);
+  logic [PIXEL_TAP_NUM-1:0][8:0][PIXEL_WIDTH-1:0]  by_ccm_3x3_tdata;//CCM_3X3: corrected 3x3 window, 4 = by_ccm_tdata
 
   //EN_RGB_CCM 
   logic                                       	   rgb_ccm_tready;
@@ -1209,44 +1214,6 @@ end else begin
   assign by_dg_tready = by_wb_tready ;
 end 
 
-if(EN_BAYER_CCM) begin : MD_BAYER_CCM   
-
-  bayer_ccm #(
-    .DEVICE_VENDOR          (DEVICE_VENDOR           ),
-    .DEVICE_SERIES          (DEVICE_SERIES           ),
-    .PIXEL_WIDTH            (PIXEL_WIDTH             ),
-    .PIXEL_TAP_NUM          (PIXEL_TAP_NUM           ),
-    .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH   ),
-	.PIXEL_LINE_WIDTH_MAX	(PIXEL_LINE_WIDTH_MAX     ),
-	.DECIMAIL_WIDTH         (BAYER_CCM_DECIMAIL_WIDTH),
-	.INTEGER_WIDTH          (BAYER_CCM_INTEGER_WIDTH )
-  )
-  u_bayer_ccm
-  (
-    .i_pixel_clk     		(i_pixel_clk	 	    ),
-    .i_pixel_rst_n   		(i_pixel_rst_n		    ),
-    .i_ccm_en        		(by_ccm_en	            ),
-    .i_ccm_ratio     		(by_ccm_ratio		    ), // [C11,C12,C13,C21,C22,C23,C31,C32,C33]
-    .i_bayer_format  		(by_wb_bayer_mode		),
-    .i_x_width       		(i_width 			    ),
-    .i_y_height      		(i_height			    ),
-    .i_s_axis_tvalid 		(by_wb_tvalid			),
-    .o_s_axis_tready 		(by_wb_tready			),
-    .i_s_axis_tdata  		(by_wb_tdata 			),
-    .i_s_axis_tuser  		(by_wb_tuser			),
-    .i_m_axis_tready 		(by_ccm_tready			),
-    .o_m_axis_tuser  		(by_ccm_tuser			),
-    .o_m_axis_tvalid 		(by_ccm_tvalid		    ),
-    .o_m_axis_tdata  		(by_ccm_tdata			)
-  );
- 
-end else begin 
-  assign by_ccm_tvalid = by_wb_tvalid;
-  assign by_ccm_tdata  = by_wb_tdata ;	 
-  assign by_ccm_tuser  = by_wb_tuser ;
-  assign by_wb_tready  = by_ccm_tready ;
-end 
-
 if(EN_BAYER_ROI) begin : MD_BAYER_ROI   
 
   roi #(
@@ -1262,10 +1229,10 @@ if(EN_BAYER_ROI) begin : MD_BAYER_ROI
      .i_roi_height          (by_roi_height  ),//
      .i_x_offset            (by_roi_x_offset),
      .i_y_offset            (by_roi_y_offset),
-     .i_s_axis_tvalid       (by_ccm_tvalid  ),//
-     .o_s_axis_tready       (by_ccm_tready  ),//
-     .i_s_axis_tdata        (by_ccm_tdata   ),//
-     .i_s_axis_tuser        (by_ccm_tuser   ),//
+     .i_s_axis_tvalid       (by_wb_tvalid   ),//
+     .o_s_axis_tready       (by_wb_tready   ),//
+     .i_s_axis_tdata        (by_wb_tdata    ),//
+     .i_s_axis_tuser        (by_wb_tuser    ),//
      .o_m_axis_tvalid       (by_roi_tvalid  ),//
      .i_m_axis_tready       (by_roi_tready  ),//	
      .o_m_axis_tdata        (by_roi_tdata   ),//
@@ -1273,10 +1240,10 @@ if(EN_BAYER_ROI) begin : MD_BAYER_ROI
   );    
  
 end else begin 
-  assign by_roi_tvalid = by_ccm_tvalid;
-  assign by_roi_tdata  = by_ccm_tdata ;	 
-  assign by_roi_tuser  = by_ccm_tuser ;
-  assign by_ccm_tready = by_roi_tready ;
+  assign by_roi_tvalid = by_wb_tvalid;
+  assign by_roi_tdata  = by_wb_tdata ;	 
+  assign by_roi_tuser  = by_wb_tuser ;
+  assign by_wb_tready  = by_roi_tready ;
 end 
 
 if(EN_BAYER_BN_DCM) begin : MD_BAYER_BN_DCM
@@ -1470,6 +1437,48 @@ end
 //horizontal flip (even line width): the column phase flips, RGGB <-> GRBG, BGGR <-> GBRG
 assign dms_bayer_format = by_wb_bayer_mode ^ {1'b0, by_reverse_x_en};
 
+//CCM: behind the LUT, in front of the demosaic
+if(EN_BAYER_CCM) begin : MD_BAYER_CCM
+
+  bayer_ccm #(
+    .DEVICE_VENDOR          (DEVICE_VENDOR           ),
+    .DEVICE_SERIES          (DEVICE_SERIES           ),
+    .PIXEL_WIDTH            (PIXEL_WIDTH             ),
+    .PIXEL_TAP_NUM          (PIXEL_TAP_NUM           ),
+    .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH   ),
+    .PIXEL_LINE_WIDTH_MAX   (PIXEL_LINE_WIDTH_MAX    ),
+    .DECIMAIL_WIDTH         (BAYER_CCM_DECIMAIL_WIDTH),
+    .INTEGER_WIDTH          (BAYER_CCM_INTEGER_WIDTH ),
+    .EN_MATRIX_OUTPUT       (CCM_3X3                 )
+  )
+  u_bayer_ccm
+  (
+    .i_pixel_clk            (i_pixel_clk             ),
+    .i_pixel_rst_n          (i_pixel_rst_n           ),
+    .i_ccm_en               (by_ccm_en               ),
+    .i_ccm_ratio            (by_ccm_ratio            ),// [C11,C12,C13,C21,C22,C23,C31,C32,C33]
+    .i_bayer_format         (dms_bayer_format        ),
+    .i_x_width              (o_width                 ),
+    .i_y_height             (o_height                ),
+    .i_s_axis_tvalid        (by_lut_tvalid           ),
+    .o_s_axis_tready        (by_lut_tready           ),
+    .i_s_axis_tdata         (by_lut_tdata            ),
+    .i_s_axis_tuser         (by_lut_tuser            ),
+    .i_m_axis_tready        (by_ccm_tready           ),
+    .o_m_axis_tuser         (by_ccm_tuser            ),
+    .o_m_axis_tvalid        (by_ccm_tvalid           ),
+    .o_m_axis_tdata         (by_ccm_tdata            ),
+    .o_m_axis_3x3_tdata     (by_ccm_3x3_tdata        )
+  );
+
+end else begin
+  assign by_ccm_tvalid    = by_lut_tvalid ;
+  assign by_ccm_tdata     = by_lut_tdata  ;
+  assign by_ccm_tuser     = by_lut_tuser  ;
+  assign by_lut_tready    = by_ccm_tready ;
+  assign by_ccm_3x3_tdata = '0;
+end
+
 if(EN_RGB_DMS) begin : MD_RGB_DMS
 demosaic_bilinear_interpolation #(
      .PIXEL_WIDTH            (PIXEL_WIDTH          ),
@@ -1477,7 +1486,7 @@ demosaic_bilinear_interpolation #(
      .PIXEL_TAP_NUM          (PIXEL_TAP_NUM        ),
      .PIXEL_AXIS_USER_WIDTH  (PIXEL_AXIS_USER_WIDTH),
      .PIXEL_LINE_WIDTH_MAX   (PIXEL_LINE_WIDTH_MAX ),
-     .EN_MATRIX_INPUT        (0                    )
+     .EN_MATRIX_INPUT        (CCM_3X3              )
 )
 u_demosaic_bilinear_interpolation
 (
@@ -1487,23 +1496,23 @@ u_demosaic_bilinear_interpolation
      .i_bayer_format         (dms_bayer_format     ),
      .i_x_width              (o_width              ),
      .i_y_height             (o_height             ),
-     .i_s_axis_tvalid        (by_lut_tvalid        ),
-     .o_s_axis_tready        (by_lut_tready        ),
-     .i_s_axis_tuser         (by_lut_tuser         ),
-     .i_s_axis_tdata         (by_lut_tdata         ),
-     .i_s_axis_3x3_tdata     ('0                   ),
+     .i_s_axis_tvalid        (by_ccm_tvalid        ),
+     .o_s_axis_tready        (by_ccm_tready        ),
+     .i_s_axis_tuser         (by_ccm_tuser         ),
+     .i_s_axis_tdata         (by_ccm_tdata         ),
+     .i_s_axis_3x3_tdata     (by_ccm_3x3_tdata     ),
      .o_m_axis_tvalid        (rgb_dms_tvalid       ),
      .i_m_axis_tready        (rgb_dms_tready       ),
      .o_m_axis_tdata         (rgb_dms_tdata        ),
      .o_m_axis_tuser         (rgb_dms_tuser        )
 );
 end else begin
-  assign rgb_dms_tvalid  = by_lut_tvalid ;
-  assign rgb_dms_tuser   = by_lut_tuser  ;
-  assign by_lut_tready   = rgb_dms_tready;
+  assign rgb_dms_tvalid  = by_ccm_tvalid ;
+  assign rgb_dms_tuser   = by_ccm_tuser  ;
+  assign by_ccm_tready   = rgb_dms_tready;
   always_comb begin
       for(int i=0;i<PIXEL_TAP_NUM;i++) begin
-          rgb_dms_tdata[i] = (3*DMS_PIXEL_WIDTH)'(by_lut_tdata[i]);
+          rgb_dms_tdata[i] = (3*DMS_PIXEL_WIDTH)'(by_ccm_tdata[i]);
       end
   end
 end

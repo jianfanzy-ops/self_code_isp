@@ -22,10 +22,12 @@
 //-------------------- Modification History -----------------------------------
 //2026/11/27           v1.0     :     File Created, from tb_img_sim
 //2026/12/15           v1.1     :     output saved with the RGB8 / BGR8 byte order of TSP_RGB_TYPE (axis_img_save R_LOW)
+//2026/12/15           v1.2     :     BAYER_FMT (Bayer format of the image), EN_BAYER_CCM_3X3, case CCM_DMS
 
 module tb_isp_color_top #(
     parameter string TB_CASE           = ""     ,//case of ../tb/tb_case/, "": no case
     parameter IMG_FILE                 = "../pic/denoise/noise_mono.bmp",//input image, path from the scripts folder
+    parameter BAYER_FMT                = 0      ,//Bayer format of the image: 0: RGGB 1: GRBG 2: BGGR 3: GBRG
     parameter PIXEL_AXIS_USER_WIDTH    = 4      ,//tuser of the source: 0:SOF 1:SOL 2:EOL 3:EOF
     parameter SRC_SEL                  = 0      ,//0: image pixels, 1: counter, pixel x in the line
     parameter FRAME_NUM                = 5      ,//frames saved by every axis_img_save
@@ -87,6 +89,7 @@ module tb_isp_color_top #(
     //EN_RGB_DMS
     parameter EN_RGB_DMS               = 0      ,
     parameter DMS_PIXEL_WIDTH          = 8      ,
+    parameter EN_BAYER_CCM_3X3         = 0      ,//1: the demosaic takes the corrected 3x3 window of the CCM
     //global
     parameter SEQ_MAX_NUM              = 32
 );
@@ -426,6 +429,7 @@ module tb_isp_color_top #(
         .EN_BAYER_WB_STA           (EN_BAYER_WB_STA         ),
         .EN_RGB_DMS                (EN_RGB_DMS              ),
         .DMS_PIXEL_WIDTH           (DMS_PIXEL_WIDTH         ),
+        .EN_BAYER_CCM_3X3          (EN_BAYER_CCM_3X3        ),
         .SEQ_MAX_NUM               (SEQ_MAX_NUM             ),
         .EN_TEST_PATTERN           (1                       ),//test pattern out when TSP_EN = 1
         .OUT_PIXEL_WIDTH           (OUT_PIXEL_WIDTH      )
@@ -789,7 +793,7 @@ module tb_isp_color_top #(
                 REGISTER_WR(ISP_REGA_by_wb_balance_ratio_b+g*'h10 , 4096);
                 REGISTER_WR(ISP_REGA_by_wb_transform_en           , 2'b10);//commit group g
             end
-            REGISTER_WR(ISP_REGA_by_wb_bayer_mode                 , 0   );//0: rggb 1: grbg 2: bggr 3: gbrg
+            REGISTER_WR(ISP_REGA_by_wb_bayer_mode                 , BAYER_FMT);//0: rggb 1: grbg 2: bggr 3: gbrg
             REGISTER_WR(ISP_REGA_by_wb_threshold_value_min        , 0   );
             REGISTER_WR(ISP_REGA_by_wb_threshold_value_max        , 255 );
             REGISTER_WR(ISP_REGA_by_wb_color_deviation_percentage , 256 );
@@ -800,7 +804,7 @@ module tb_isp_color_top #(
             REGISTER_WR(ISP_REGA_by_wb_wb_update_out              , 1   );
         end
         if(EN_BAYER_CCM) begin
-            REGISTER_WR(ISP_REGA_by_wb_bayer_mode  , `RGGB);
+            REGISTER_WR(ISP_REGA_by_wb_bayer_mode  , BAYER_FMT);
             REGISTER_WR(ISP_REGA_by_ccm_ratio_cc1  , 4096 );
             REGISTER_WR(ISP_REGA_by_ccm_ratio_cc2  , 0    );
             REGISTER_WR(ISP_REGA_by_ccm_ratio_cc3  , 0    );
@@ -841,7 +845,7 @@ module tb_isp_color_top #(
         REGISTER_WR(ISP_REGA_by_dms_en         , TSP_FMT     );//demosaic / test pattern format, fixed for the run
         REGISTER_WR(ISP_REGA_by_rgb_type       , TSP_RGB_TYPE);
         if(EN_RGB_DMS)
-            REGISTER_WR(ISP_REGA_by_wb_bayer_mode, `RGGB     );
+            REGISTER_WR(ISP_REGA_by_wb_bayer_mode, BAYER_FMT );
         if(TB_CASE != "") begin                                  //case registers
             -> case_cfg_start;
             wait(case_cfg_done);
@@ -869,8 +873,12 @@ module tb_isp_color_top #(
         if(TB_CASE == "DG_SEQ") begin : GEN_CASE
             tb_case_dg_seq #(.PIXEL_WIDTH(PIXEL_WIDTH), .PIXEL_TAP_NUM(PIXEL_TAP_NUM), .DUT_USER_WIDTH(DUT_USER_WIDTH), .EN_BAYER_DG(EN_BAYER_DG)) u_case ();
         end
+        else if(TB_CASE == "CCM_DMS") begin : GEN_CASE
+            tb_case_ccm_dms #(.PIXEL_WIDTH(PIXEL_WIDTH), .PIXEL_TAP_NUM(PIXEL_TAP_NUM), .DMS_PIXEL_WIDTH(DMS_PIXEL_WIDTH), .BAYER_FMT(BAYER_FMT),
+                              .EN_BAYER_CCM(EN_BAYER_CCM), .EN_RGB_DMS(EN_RGB_DMS), .EN_BAYER_CCM_3X3(EN_BAYER_CCM_3X3)) u_case ();
+        end
         else if(TB_CASE != "") begin : GEN_CASE
-            initial $fatal(1, "unknown TB_CASE \"%s\", cases: DG_SEQ", TB_CASE);
+            initial $fatal(1, "unknown TB_CASE \"%s\", cases: DG_SEQ, CCM_DMS", TB_CASE);
         end
     endgenerate
 

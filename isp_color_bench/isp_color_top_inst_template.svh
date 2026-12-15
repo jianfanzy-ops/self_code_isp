@@ -76,6 +76,7 @@ isp_color_top #(
     //EN_RGB_DMS
     .EN_RGB_DMS                   (0                                       ),
     .DMS_PIXEL_WIDTH              (8                                       ),//bits per channel for demosaic interpolation
+    .EN_BAYER_CCM_3X3             (0                                       ),//1 (with EN_BAYER_CCM, EN_RGB_DMS): the demosaic takes the corrected 3x3 window of the CCM
     //RGB / YUV / output stages, not used yet
     .EN_RGB_CCM                   (0                                       ),
     .EN_RGB_LUT                   (0                                       ),

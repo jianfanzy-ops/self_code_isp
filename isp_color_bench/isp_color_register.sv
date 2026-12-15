@@ -1,5 +1,6 @@
 //Base info  0x00_0000 >>>>  0x00_01FF
-  parameter ISP_VERSION_NUMBER = 32'h0000_0022;//RGB8/BGR8位序按PFNC修正：RGB8为R在[7:0]，BGR8为B在[7:0]（原来两者写反）；测试图改为{B,G,R}；仿真存图axis_img_save增加R_LOW参数
+  parameter ISP_VERSION_NUMBER = 32'h0000_0023;//颜色校正移到查找表之后、去马赛克之前（尺寸用o_width/o_height，格式用dms_bayer_format）；新增EN_BAYER_CCM_3X3：去马赛克直接用颜色校正输出的3x3窗口，省掉去马赛克的行缓存
+//0x0000_0022：RGB8/BGR8位序按PFNC修正：RGB8为R在[7:0]，BGR8为B在[7:0]（原来两者写反）；测试图改为{B,G,R}；仿真存图axis_img_save增加R_LOW参数
 //0x0000_0021：代码规范：bayer_ccm的o_s_axis_tready去掉多余的assign（只由matrix_3x3_gen驱动）；白平衡顶层比值表写口信号移到模块开头声明，逻辑不变
 //0x0000_0020：bayer_ccm增加EN_MATRIX_OUTPUT：为1时同时输出校正后的3x3窗口o_m_axis_3x3_tdata（上下两行也做校正，每tap多6个乘法），给去马赛克矩阵输入用；顶层尚未改
 //0x0000_001F：param_seq_lut改名为param_seq_lut_isp（文件param_seq_lut_isp.sv），逻辑不变
