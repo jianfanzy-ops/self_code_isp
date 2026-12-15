@@ -177,6 +177,7 @@ module tb_demosaic_bilinear_interpolation #(
         .PIXEL_TAP_NUM         (PIXEL_TAP_NUM        ),
         .PIXEL_AXIS_USER_WIDTH (PIXEL_AXIS_USER_WIDTH),
         .CHANNEL_NUM           (OUT_CHANNEL_NUM      ),
+        .R_LOW                 (1                    ),//demosaic output {B,G,R}: R in the low bits
         .FRAME_NUM             (FRAME_NUM            )
     )
     u_img_save
