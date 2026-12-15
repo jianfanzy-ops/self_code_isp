@@ -16,12 +16,14 @@
 
 //-------------------- Modification History -----------------------------------
 //2026/11/20           v1.0     :     File Created
+//2026/12/15           v1.1     :     R_LOW: channel order of 24-bit streams (1: R in the low bits, PFNC RGB8)
 
 module axis_img_save #(
     parameter PIXEL_WIDTH           = 24  ,//bits per pixel, CHANNEL_NUM channels
     parameter PIXEL_TAP_NUM         = 4   ,//pixels per beat
     parameter PIXEL_AXIS_USER_WIDTH = 4   ,//0:SOF 1:SOL 2:EOL 3:EOF
-    parameter CHANNEL_NUM           = 3   ,//3: {R, G, B} per pixel, 1: gray
+    parameter CHANNEL_NUM           = 3   ,//3: three channels per pixel, 1: gray
+    parameter R_LOW                 = 0   ,//CHANNEL_NUM = 3: 1: R in the low bits ({B,G,R}, PFNC RGB8) 0: B in the low bits ({R,G,B})
     parameter FRAME_NUM             = 1    //frames to save before the simulation may stop
 )(
     input  logic                                            i_pixel_clk         ,
@@ -85,7 +87,7 @@ module axis_img_save #(
         if(s_axis_hs) begin
             for(int i=0;i<PIXEL_TAP_NUM;i++)
                 for(int c=0;c<3;c++)
-                    frame_pix.push_back(pix_pack#(CHANNEL_NUM, CHANNEL_WIDTH)::to8(i_s_axis_tdata[i][(CHANNEL_NUM == 1 ? 0 : c)*CHANNEL_WIDTH +: CHANNEL_WIDTH]));
+                    frame_pix.push_back(pix_pack#(CHANNEL_NUM, CHANNEL_WIDTH)::to8(i_s_axis_tdata[i][(CHANNEL_NUM == 1 ? 0 : R_LOW ? 2-c : c)*CHANNEL_WIDTH +: CHANNEL_WIDTH]));//c 0: B 1: G 2: R
             line_pixel_cnt += PIXEL_TAP_NUM;
             if(`i_eol) begin
                 if(frame_line_cnt == 0)

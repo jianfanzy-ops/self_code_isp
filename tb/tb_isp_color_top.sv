@@ -21,6 +21,7 @@
 
 //-------------------- Modification History -----------------------------------
 //2026/11/27           v1.0     :     File Created, from tb_img_sim
+//2026/12/15           v1.1     :     output saved with the RGB8 / BGR8 byte order of TSP_RGB_TYPE (axis_img_save R_LOW)
 
 module tb_isp_color_top #(
     parameter string TB_CASE           = ""     ,//case of ../tb/tb_case/, "": no case
@@ -101,7 +102,7 @@ module tb_isp_color_top #(
 
     localparam CHANNEL_NUM   = 1;                            //isp_color_top takes one channel (gray / Bayer)
     localparam PIXEL_WIDTH   = CHANNEL_NUM*CHANNEL_WIDTH;
-    localparam OUT_PIXEL_WIDTH = (PIXEL_WIDTH > 24) ? PIXEL_WIDTH : 24;//isp_color_top output: mono in the low PIXEL_WIDTH bits, RGB888 {R,G,B}
+    localparam OUT_PIXEL_WIDTH = (PIXEL_WIDTH > 24) ? PIXEL_WIDTH : 24;//isp_color_top output: mono in the low PIXEL_WIDTH bits, RGB8 R in [7:0], BGR8 B in [7:0]
     localparam OUT_RGB         = (TSP_EN || EN_RGB_DMS) && TSP_FMT;//RGB output (test pattern or demosaic), else mono
     localparam OUT_CHANNEL_NUM = OUT_RGB ? 3  : 1;
     localparam SAVE_PIX_WIDTH  = OUT_RGB ? 24 : PIXEL_WIDTH; //bits of a saved output pixel
@@ -887,6 +888,7 @@ module tb_isp_color_top #(
         .PIXEL_TAP_NUM         (PIXEL_TAP_NUM        ),
         .PIXEL_AXIS_USER_WIDTH (DUT_USER_WIDTH       ),
         .CHANNEL_NUM           (OUT_CHANNEL_NUM      ),
+        .R_LOW                 (TSP_RGB_TYPE == 0    ),//RGB8: R in the low bits
         .FRAME_NUM             (FRAME_NUM            )
     ) u_img_save (
         .i_pixel_clk           (pixel_clk            ),

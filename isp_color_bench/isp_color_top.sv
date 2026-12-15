@@ -32,6 +32,7 @@
 //                                  sequence index made here at the SOF into DG, WB ratios committed per group by update_en
 //2026/12/14           v2.7     :   SEQ_MAX_NUM = 1 allowed again (DG uses its table with EN_GAIN_LUT = 1)
 //2026/12/14           v2.8     :   param_seq_lut renamed param_seq_lut_isp
+//2026/12/15           v2.9     :   RGB8 / BGR8 byte order (PFNC): RGB8 R in [7:0], BGR8 B in [7:0] (the two were swapped)
  
 module isp_color_top #(
     parameter DEVICE_VENDOR            = "Xilinx"    ,//Anlu,Altera,Xilinx
@@ -121,7 +122,7 @@ module isp_color_top #(
     parameter SEQ_MAX_NUM              = 32          ,
     //test pattern and output
     parameter EN_TEST_PATTERN          = 0           ,//1: test pattern can replace the ISP output
-    parameter OUT_PIXEL_WIDTH          = 24           //bits per output pixel, >= PIXEL_WIDTH and 24: mono in the low PIXEL_WIDTH bits, RGB888 {R,G,B}
+    parameter OUT_PIXEL_WIDTH          = 24           //bits per output pixel, >= PIXEL_WIDTH and 24: mono in the low PIXEL_WIDTH bits, RGB8: R in [7:0] (PFNC), BGR8: B in [7:0]
 )
 (
     input  logic                                           i_pixel_clk                  ,
@@ -1675,12 +1676,13 @@ endgenerate
          end
   end
 
-  //mono (ISP output, mono test pattern): the PIXEL_WIDTH-bit value in the low bits; RGB8 = {R,G,B}, BGR8 = {B,G,R}
+  //mono (ISP output, mono test pattern): the PIXEL_WIDTH-bit value in the low bits; RGB8 = {B,G,R} (R in [7:0], PFNC), BGR8 = {R,G,B}
+  //demosaic and test pattern give {B,G,R}: as is for RGB8, reversed for BGR8
   always_comb begin
       for(int i=0;i<PIXEL_TAP_NUM;i++) begin
           isp_tdata[i]     = !(EN_RGB_DMS && tsp_fmt) ? OUT_PIXEL_WIDTH'(rgb_dms_tdata[i]) :
-                             rgb_type                 ? OUT_PIXEL_WIDTH'(rgb_dms_tdata[i]) :
-                                                        OUT_PIXEL_WIDTH'({rgb_dms_tdata[i][DMS_PIXEL_WIDTH-1:0], rgb_dms_tdata[i][2*DMS_PIXEL_WIDTH-1:DMS_PIXEL_WIDTH], rgb_dms_tdata[i][3*DMS_PIXEL_WIDTH-1:2*DMS_PIXEL_WIDTH]});
+                             rgb_type                 ? OUT_PIXEL_WIDTH'({rgb_dms_tdata[i][DMS_PIXEL_WIDTH-1:0], rgb_dms_tdata[i][2*DMS_PIXEL_WIDTH-1:DMS_PIXEL_WIDTH], rgb_dms_tdata[i][3*DMS_PIXEL_WIDTH-1:2*DMS_PIXEL_WIDTH]}) :
+                                                        OUT_PIXEL_WIDTH'(rgb_dms_tdata[i]);
           tsp_out_tdata[i] = !tsp_fmt ? OUT_PIXEL_WIDTH'(tsp_tdata[i][PIXEL_WIDTH-1:0]) :
                              rgb_type ? OUT_PIXEL_WIDTH'({tsp_tdata[i][7:0],tsp_tdata[i][15:8],tsp_tdata[i][23:16]}) :
                                         OUT_PIXEL_WIDTH'(tsp_tdata[i]);

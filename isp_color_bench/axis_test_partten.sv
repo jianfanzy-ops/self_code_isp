@@ -4,7 +4,7 @@
 // Engineer              :
 // Function              :       test pattern source: x_width x y_height frames, line / frame blank between them,
 //                               continuous or one frame per trigger. PIXEL_WIDTH = 24: mono ramp of MONO_WIDTH bits
-//                               (low bits) or RGB888 {R,G,B} chosen per frame, other PIXEL_WIDTH: gray ramp. Width, height and format change
+//                               (low bits) or RGB8 (R in [7:0], PFNC) chosen per frame, other PIXEL_WIDTH: gray ramp. Width, height and format change
 //                               only between frames. Output registered, enabled by i_m_axis_tready.
 // Creat Date            :
 // Module Name           :       axis_test_partten
@@ -15,6 +15,7 @@
 //-------------------- Modification History -----------------------------------
 //2026/12/10           v1.1     :     i_x_width / i_y_height 32 bits, layout tidied
 //2026/12/12           v1.2     :     mono ramp of MONO_WIDTH bits (was Mono8 only)
+//2026/12/15           v1.3     :     RGB8 byte order {B,G,R}: R in [7:0] as in PFNC (was R in [23:16])
 
 module axis_test_partten #(
     parameter PIXEL_WIDTH           = 24 ,//bits per pixel, 24: Mono8 / RGB888 chosen per frame
@@ -36,7 +37,7 @@ module axis_test_partten #(
     // output stream
     output logic                                       o_m_axis_tvalid ,
     input  logic                                       i_m_axis_tready ,
-    output logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]  o_m_axis_tdata  ,//RGB888 byte order: {R,G,B}
+    output logic [PIXEL_TAP_NUM-1:0][PIXEL_WIDTH-1:0]  o_m_axis_tdata  ,//RGB8: {B,G,R}, R in [7:0]
     output logic [PIXEL_AXIS_USER_WIDTH-1:0]           o_m_axis_tuser
 );
 
@@ -233,7 +234,7 @@ module axis_test_partten #(
                 assign red[i]         = phase[i][7:0]       ^ {8{phase[i][8]}};
                 assign green[i]       = green_phase[i][7:0] ^ {8{green_phase[i][8]}};
                 assign blue[i]        = blue_phase[i][7:0]  ^ {8{blue_phase[i][8]}};
-                assign packed_tdata[i*PIXEL_WIDTH +: PIXEL_WIDTH] = reg_i_pixelformat ? {red[i], green[i], blue[i]} : 24'(phase[i][MONO_WIDTH-1:0]);
+                assign packed_tdata[i*PIXEL_WIDTH +: PIXEL_WIDTH] = reg_i_pixelformat ? {blue[i], green[i], red[i]} : 24'(phase[i][MONO_WIDTH-1:0]);
             end
             else begin : gen_gray
                 assign packed_tdata[i*PIXEL_WIDTH +: PIXEL_WIDTH] = phase[i];
